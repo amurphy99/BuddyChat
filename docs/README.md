@@ -11,12 +11,10 @@ the repository. An ignored folder's contents are ignored too.
 ```diff
 docs/
  ├── README.md                               # Directory map
- │
  ├── agent-guidelines/                       # [ignored] Agent rules, linked from CLAUDE.local.md
  │   ├── code_organization.md                # Where code, constants, build config, and docs go
  │   ├── coding_style.md                     # Formatting, alignment, comments, logging
  │   └── error_handling.md                   # Validation, exceptions, fallbacks, failure logging
- │
  ├── buddy-docs/                             # Buddy robot and BuddySDK reference material
  │   ├── User_guide_2.4.pdf                  # [ignored] BuddySDK user guide, the SDK reference
  │   ├── buddy-config/                       # Robot /sdcard/Configs/ files (guide pp. 22-30)
@@ -30,16 +28,13 @@ docs/
  │   │       └── config_nAuto.json           # App-menu entry, Autostart off
  │   └── buddy-logs/                         # [ignored] Robot logcats, named *_<date>_<time>.logcat
  │       └── old_app_versions/               # Logcats from older app versions
- │
  ├── communication-protocol/                 # Contracts with the backend (details below)
- │   ├── buddy-media-protocol.md             # Ours: Backend ASR + Video; backend gets a copy
+ │   ├── buddy-media-protocol.md             # Backend ASR + Video extension, both sides
  │   └── client-protocol.md                  # Backend's chat contract; read-only copy
- │
  └── notes/                                  # Working notes
-     └── update-plans/                       # [ignored] Media feature plans (may be outdated)
-         ├── audio-video-navigation-plan.md  # Feasibility: audio, video, remote navigation
-         ├── backend-buddy-media.md          # Backend's media contract as built (2026-11-02)
-         └── media-implementation-plan.md    # File-by-file plan for the media proof of concept
+     └── update-plans/                       # [ignored] Older plans, cut down to unbuilt work
+         ├── audio-video-navigation-plan.md  # Research notes; later audio/video/navigation work
+         └── media-implementation-plan.md    # Head control refactor, command tracking, tests
 ```
 
 
@@ -49,5 +44,5 @@ This contains markdown files describing the contracts between the backend and th
 
 - [Backend Client](communication-protocol/client-protocol.md): This file is read-only for us -- it was copied directly from the backend repository on `2026/09/14`. This is our knowledge of how to communicate with the backend. It can only be updated in larger updates/iterations that we plan ahead (e.g., adding a new feature exclusive to the camera control stuff like we did already).
 
-- [Buddy Media](communication-protocol/buddy-media-protocol.md): This is where we track changes that we make to **this** repository and the application here. As we develop things further and add more features/functionality, we change this document. This is then given to the backend repository where it is used as an auxiliary file with it's own copy of `client-protocol.md`.
+- [Buddy Media](communication-protocol/buddy-media-protocol.md): This is where we track changes that we make to **this** repository and the application here. As we develop things further and add more features/functionality, we change this document. This is then given to the backend repository where it is used as an auxiliary file with it's own copy of `client-protocol.md`. It also covers the backend's side of the media features (as the backend reported it on `2026/11/02`) and lists the backend changes still needed; it absorbed `backend-buddy-media.md`, which was the backend's own account of the same features.
 

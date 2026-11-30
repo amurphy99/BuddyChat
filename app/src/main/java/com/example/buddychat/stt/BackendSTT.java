@@ -3,8 +3,8 @@
 `com.example.buddychat.stt.BackendSTT`
 
 Optional, switched by the Backend ASR button during a chat
-(`docs/notes/update-plans/backend-buddy-media.md` §2). Turning it on reads the
-backend's input-mode revision, stops Buddy's STT, switches the backend to
+(`docs/communication-protocol/buddy-media-protocol.md` §1). Turning it on reads
+the backend's input-mode revision, stops Buddy's STT, switches the backend to
 `backend` input mode, and then records 100 ms chunks of 16 kHz mono PCM onto the
 chat socket. Turning it off stops recording, switches the backend back to `sdk`,
 and restarts Buddy's STT. A new chat always starts in `sdk` mode, so ending the
