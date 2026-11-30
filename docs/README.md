@@ -16,7 +16,6 @@ docs/
  │   ├── coding_style.md                     # Formatting, alignment, comments, logging
  │   └── error_handling.md                   # Validation, exceptions, fallbacks, failure logging
  ├── buddy-docs/                             # Buddy robot and BuddySDK reference material
- │   ├── User_guide_2.4.pdf                  # [ignored] BuddySDK user guide, the SDK reference
  │   ├── buddy-config/                       # Robot /sdcard/Configs/ files (guide pp. 22-30)
  │   │   ├── 2026-12/                        # Current, for app ID com.example.buddychat_v2
  │   │   │   ├── buddychat_v2.json           # Companion domain: voice triggers, WAKE_UP priority
@@ -27,8 +26,12 @@ docs/
  │   │       ├── config_OG.json              # App-menu entry, Autostart on
  │   │       ├── config_demo.json            # App-menu entry, floating buttons ON_TOUCH
  │   │       └── config_nAuto.json           # App-menu entry, Autostart off
- │   └── buddy-logs/                         # [ignored] Robot logcats, named *_<date>_<time>.logcat
- │       └── old_app_versions/               # Logcats from older app versions
+ │   ├── buddy-logs/                         # [ignored] Robot logcats, named *_<date>_<time>.logcat
+ │   │   └── old_app_versions/               # Logcats from older app versions
+ │   └── user-guide/                         # [ignored] BuddySDK user guide; its own local git repo
+ │       ├── User_guide_2.4.pdf              # The guide (v2.4) as Blue Frog ships it
+ │       ├── TABLE-OF-CONTENTS.md            # Start here: maps the guide's sections to files
+ │       └── sections/                       # The markdown copy, one file per chapter
  ├── communication-protocol/                 # Contracts with the backend (details below)
  │   ├── buddy-media-protocol.md             # Backend ASR + Video extension, both sides
  │   └── client-protocol.md                  # Backend's chat contract; read-only copy

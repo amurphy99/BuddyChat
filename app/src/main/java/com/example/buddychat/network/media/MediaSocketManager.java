@@ -98,7 +98,7 @@ public final class MediaSocketManager {
     public static void start() { worker.post(MediaSocketManager::startNow); }
 
     // Stop the stream and close the media socket (runs in every shutdown, from any thread)
-    public static void stop() { worker.post(() -> stopNow(null, null)); }
+    public static void stop(String reason) { worker.post(() -> stopNow(reason, false, null)); }
 
     // Report the switch's state, and register the screen to notify (null unregisters it)
     public static State state()                              { return state;    }
@@ -109,7 +109,8 @@ public final class MediaSocketManager {
         if (state != State.OFF) return;
         if (!StatusController.isActive()) { UiUtils.showToast("Start the chat before turning on Video"); return; }
         setState(State.STARTING);
-        if (!ChatSocketManager.sendCommand(ID_PREFIX + (++commandCount), "get_control_state", null)) { stopNow("the chat socket is closed", null); }
+        Log.i(TAG, String.format("%s Video starting", TAG));
+        if (!ChatSocketManager.sendCommand(ID_PREFIX + (++commandCount), "get_control_state", null)) { stopNow("the chat socket is closed", true, null); }
     }
 
     // Read the chat connection's id from the probe's command_ack (MessageHandler drops a malformed one)
@@ -121,6 +122,11 @@ public final class MediaSocketManager {
     // Open the media socket for this chat connection (its onOpen sends media_start)
     private static void openSocket(String connectionId) {
         if (state != State.STARTING) return;  // Turned off while waiting for the probe
+
+        // One media socket at a time (an earlier press's probe answer can arrive late)
+        if (socket != null) { Log.w(TAG, String.format("%s Ignored a second probe answer (the media socket is already open)", TAG)); return; }
+
+        // Connect to the media endpoint
         final Request request = new Request.Builder()
             .url(BackendURLs.getMediaWebSocketURL(TokenManager.getAccessToken(), connectionId))
             .build();
@@ -152,11 +158,12 @@ public final class MediaSocketManager {
 
     // Start streaming once the backend accepts media_start (Buddy sends no other media command)
     private static void onMediaStartAck(JSONObject data) throws JSONException {
-        if (!data.getBoolean("ok")) { stopNow("media_start was rejected (" + data.get("message") + ")", null); return; }
+        if (!data.getBoolean("ok")) { stopNow("media_start was rejected (" + data.get("message") + ")", true, null); return; }
         sessionId     = data.getJSONObject("state").getString("media_session_id");
         stats         = new Stats();
         lastCommandMs = SystemClock.elapsedRealtime();
         setState(State.ON);
+        Log.i(TAG, String.format("%s Video on (media session %s)", TAG, sessionId));
         worker.post(TICK);
     }
 
@@ -182,7 +189,10 @@ public final class MediaSocketManager {
         final HeadMotors.Look look;
         try                                { look = HeadMotors.Look.valueOf(direction.toUpperCase(Locale.ROOT)); }
         catch (IllegalArgumentException e) { return "Unknown direction: " + direction;                       }
-        return HeadMotors.look(look) ? null : "Head is busy";
+
+        // Start the look, or say why not (stopped since the app screen closed, or busy)
+        if (HeadMotors.look(look)) return null;
+        return HeadMotors.emergencyStopped ? "Head motors are stopped (the app screen closed)" : "Head is busy";
     }
 
 
@@ -194,7 +204,7 @@ public final class MediaSocketManager {
         final long startMs = SystemClock.elapsedRealtime();
 
         // 1) Stop when the backend has gone quiet
-        if (startMs - lastCommandMs > HEARTBEAT_TIMEOUT_MS) { stopNow("no heartbeat from the backend", null); return; }
+        if (startMs - lastCommandMs > HEARTBEAT_TIMEOUT_MS) { stopNow("no heartbeat from the backend", true, null); return; }
 
         // 2) Latest reading from every sensor (a failed send is reported by onClosing or onFailure)
         socket.send(MediaFrames.telemetry(sessionId, SensorListener.latestReadings()));
@@ -283,17 +293,17 @@ public final class MediaSocketManager {
 
         // The backend closes the media socket when the chat ends or is replaced (code 4004)
         @Override public void onClosing(@NonNull WebSocket ws, int code, @NonNull String reason) {
-            worker.post(() -> { if (ws == socket) stopNow(String.format(Locale.ROOT, "the media socket closed (%d %s)", code, reason), null); });
+            worker.post(() -> { if (ws == socket) stopNow(String.format(Locale.ROOT, "the media socket closed (%d %s)", code, reason), true, null); });
         }
 
         // A dropped connection or a refused handshake
         @Override public void onFailure(@NonNull WebSocket ws, @NonNull Throwable t, @Nullable Response response) {
-            worker.post(() -> { if (ws == socket) stopNow("the media socket failed", t); });
+            worker.post(() -> { if (ws == socket) stopNow("the media socket failed", true, t); });
         }
     }
 
-    // Stop the loop and close the socket, and tell the person at the robot why when it failed
-    private static void stopNow(@Nullable String error, @Nullable Throwable cause) {
+    // Stop the loop and close the socket, and log why (a failure also shows a toast)
+    private static void stopNow(String reason, boolean failed, @Nullable Throwable cause) {
         if (state == State.OFF) return;
 
         // 1) Stop the loop and close the socket (its later callbacks are ignored)
@@ -302,10 +312,10 @@ public final class MediaSocketManager {
         sessionId = null;
         setState(State.OFF);
 
-        // 2) Report a failure (Logcat is not visible during a session)
-        if (error == null) return;
-        Log.w(TAG, String.format("%s Video stopped: %s", TAG, error), cause);
-        UiUtils.showToast("Video stopped: " + error);
+        // 2) Log why; a failure also gets a toast (Logcat is not visible during a session)
+        if (!failed) { Log.i(TAG, String.format("%s Video off: %s", TAG, reason)); return; }
+        Log.w(TAG, String.format("%s Video stopped: %s", TAG, reason), cause);
+        UiUtils.showToast("Video stopped: " + reason);
     }
 
     // Record the new state and tell the screen

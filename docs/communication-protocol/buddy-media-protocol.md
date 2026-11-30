@@ -135,7 +135,7 @@ backend resets the 3-second heartbeat timer.
 | `name` | `data` | Ack |
 |---|---|---|
 | `get_media_state` | `null` | `ok: true` |
-| `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"` or `"Unknown direction: <x>"` |
+| `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, or `"Unknown direction: <x>"` |
 | anything else | | `ok: false`, `"Unknown command: <name>"` |
 
 ```json

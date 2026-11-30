@@ -82,19 +82,21 @@ public final class BackendSTT {
         if (state != State.OFF) return;
         if (!StatusController.isActive()) { UiUtils.showToast("Start the chat before turning on Backend ASR"); return; }
         setState(State.STARTING);
+        Log.i(TAG, String.format("%s Backend ASR starting", TAG));
         send("get_control_state", null);
     }
 
     // Start switching back to Buddy's STT (finishes in continueSwitch)
-    public static void turnOff() {
+    public static void turnOff(String reason) {
         if (state != State.ON) return;
         stopRecording();
         setState(State.STOPPING);
+        Log.i(TAG, String.format("%s Backend ASR stopping: %s", TAG, reason));
         send("set_input_mode", modeBody("sdk"));
     }
 
     // Stop recording when the chat ends (runs in every shutdown, from any thread)
-    public static void reset() { ThreadUtils.runOnUiThread(() -> finish(null)); }
+    public static void reset() { ThreadUtils.runOnUiThread(() -> finish("the chat ended", false)); }
 
     // Report the switch's state, and register the screen to notify (null unregisters it)
     public static State state()                              { return state;    }
@@ -117,7 +119,7 @@ public final class BackendSTT {
     private static void continueSwitch(String name, boolean ok, Object message, long currentRevision) {
         if ((state != State.STARTING) && (state != State.STOPPING)) return;  // An answer that arrived after the chat ended
         revision = currentRevision;
-        if (!ok) { finish(String.format("%s was rejected (%s)", name, message)); return; }
+        if (!ok) { finish(String.format("%s was rejected (%s)", name, message), true); return; }
 
         // 1) Revision read: stop Buddy's STT, then switch the backend to `backend` mode
         if ((state == State.STARTING) && name.equals("get_control_state")) {
@@ -130,26 +132,29 @@ public final class BackendSTT {
         else if ((state == State.STARTING) && name.equals("set_input_mode")) {
             startRecording();
             setState(State.ON);
+            Log.i(TAG, String.format("%s Backend ASR on (input-mode revision %d)", TAG, revision));
         }
 
         // 3) Backend is back in `sdk` mode: restart Buddy's STT
         else if ((state == State.STOPPING) && name.equals("set_input_mode")) {
-            finish(null);
+            finish("back on Buddy's STT", false);
         }
     }
 
-    // Return to Buddy's STT, and tell the person at the robot why when the switch failed
-    private static void finish(@Nullable String error) {
+    // Return to Buddy's STT, and log why (a failure also shows a toast)
+    private static void finish(String reason, boolean failed) {
+        if (state == State.OFF) return;  // Every chat end calls this, including when Backend ASR is off
+
         // 1) Release the microphone and restart Buddy's STT if the chat is still running
         stopRecording();
         if (sdkStopped && StatusController.isActive()) { BuddySTT.start(); }
         sdkStopped = false;
         setState(State.OFF);
 
-        // 2) Report a failure (Logcat is not visible during a session)
-        if (error == null) return;
-        Log.w(TAG, String.format("%s Backend ASR stopped: %s", TAG, error));
-        UiUtils.showToast("Backend ASR stopped: " + error);
+        // 2) Log why; a failure also gets a toast (Logcat is not visible during a session)
+        if (!failed) { Log.i(TAG, String.format("%s Backend ASR off: %s", TAG, reason)); return; }
+        Log.w(TAG, String.format("%s Backend ASR stopped: %s", TAG, reason));
+        UiUtils.showToast("Backend ASR stopped: " + reason);
     }
 
 
@@ -158,7 +163,7 @@ public final class BackendSTT {
     // --------------------------------------------------------------------------------
     // Send one command on the chat socket; a closed socket ends the switch here
     private static void send(String name, @Nullable JSONObject body) {
-        if (!ChatSocketManager.sendCommand(ID_PREFIX + (++commandCount), name, body)) { finish("the chat socket is closed"); }
+        if (!ChatSocketManager.sendCommand(ID_PREFIX + (++commandCount), name, body)) { finish("the chat socket is closed", true); }
     }
 
     // Body of a set_input_mode command, naming the revision it expects to replace
@@ -226,7 +231,7 @@ public final class BackendSTT {
             if (state != State.ON) return;  // Already switching off
             Log.w(TAG, String.format("%s Recording failed: %s", TAG, error));
             UiUtils.showToast("Backend ASR: " + error);
-            turnOff();
+            turnOff("recording failed");
         });
     }
 

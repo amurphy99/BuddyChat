@@ -121,6 +121,9 @@ public final class HeadMotors {
         });
     }
 
+    // Allow head moves again after stopAll (MainActivity.onCreate calls this)
+    public static void clearEmergencyStop() { emergencyStopped = false; }
+
     // =======================================================================
     // Public: YES (nod) / NO (shake) and resets
     // =======================================================================

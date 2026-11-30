@@ -105,7 +105,7 @@ public final class StatusController {
 
         // 2. Turn off Backend ASR and Video (nothing happens when they are already off)
         BackendSTT        .reset();
-        MediaSocketManager.stop ();
+        MediaSocketManager.stop ("the chat ended");
 
         // 3. Kill the Network -- ToDo: Do I need to guard for if the chat wasn't active?
         ChatSocketManager.endChat(); // Sends "end_chat" JSON and closes socket

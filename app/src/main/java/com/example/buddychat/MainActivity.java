@@ -58,8 +58,10 @@ public class MainActivity extends BuddyActivity {
         super.onCreate(savedInstanceState);
         Log.i(TAG, String.format("%s <==================== onCreate ====================>", TAG));
 
-        // Guarantee a clean slate for StatusController every time the app opens
-        StatusController.forceReset();
+        // Guarantee a clean slate every time the app opens
+        // (an earlier screen's onDestroy stopped the chat and blocked head moves)
+        StatusController.forceReset        ();
+        HeadMotors      .clearEmergencyStop();
 
         // Setup UI
         setContentView(R.layout.activity_main);
@@ -173,15 +175,15 @@ public class MainActivity extends BuddyActivity {
 
         // Backend ASR: ask for the microphone on the first press, then switch STT on or off
         buttonBackendAsr.setOnClickListener(v -> {
-            if      (BackendSTT.state() == BackendSTT.State.ON) { BackendSTT.turnOff();                 }
-            else if (SetupSTT.hasMicPermission(this))           { BackendSTT.turnOn ();                 }
-            else                                                { SetupSTT.requestMicPermission(this); }
+            if      (BackendSTT.state() == BackendSTT.State.ON) { BackendSTT.turnOff("the Backend ASR button"); }
+            else if (SetupSTT.hasMicPermission(this))           { BackendSTT.turnOn ();                         }
+            else                                                { SetupSTT.requestMicPermission(this);          }
         });
 
         // Video: start the stream when off, otherwise stop it (this also cancels a slow start)
         buttonVideo.setOnClickListener(v -> {
-            if (MediaSocketManager.state() == MediaSocketManager.State.OFF) { MediaSocketManager.start(); }
-            else                                                            { MediaSocketManager.stop (); }
+            if (MediaSocketManager.state() == MediaSocketManager.State.OFF) { MediaSocketManager.start();                   }
+            else                                                            { MediaSocketManager.stop ("the Video button"); }
         });
     }
 
