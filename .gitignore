@@ -14,13 +14,38 @@
 .cxx
 local.properties
 
-# New
+# --------------------------------------------------------------------------------
+# Android stuff I had to add
+# --------------------------------------------------------------------------------
+# Android build files that don't need to be saved
 .kotlin
 .idea
+
+# Has some passwords/secrets
 gradle.properties
 
-# Documents
-notes/User_guide_2.4.pdf
-docs/*
+# --------------------------------------------------------------------------------
+# My stuff
+# --------------------------------------------------------------------------------
+# Agent guidelines files
+docs/agent-guidelines/*
 CLAUDE.local.md
 AGENTS.md
+
+# Old(?) app update plans
+docs/notes/update-plans/*
+
+# --------------------------------------------------------------------------------
+# Buddy documentation
+# --------------------------------------------------------------------------------
+# We don't want to commit the user guide
+docs/buddy-docs/User_guide_2.4.pdf
+
+# Saved logs from on-robot app runs
+docs/buddy-docs/buddy-logs/*
+
+# Buddy configuration files (used for running the app on the Buddy SDK)
+docs/buddy-docs/buddy-config/old-config/*
+
+
+
