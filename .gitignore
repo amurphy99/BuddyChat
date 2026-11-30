@@ -38,8 +38,8 @@ docs/notes/update-plans/*
 # --------------------------------------------------------------------------------
 # Buddy documentation
 # --------------------------------------------------------------------------------
-# We don't want to commit the user guide
-docs/buddy-docs/User_guide_2.4.pdf
+# BuddySDK user guide PDF and our private markdown copy (its own local git repo)
+docs/buddy-docs/user-guide/
 
 # Saved logs from on-robot app runs
 docs/buddy-docs/buddy-logs/*
