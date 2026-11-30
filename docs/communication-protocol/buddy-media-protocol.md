@@ -3,7 +3,7 @@
 The optional **Backend ASR** and **Video** buttons extend the main chat protocol in
 [client-protocol.md](client-protocol.md). This file is the one description of that
 extension: what the Buddy app sends and expects (from this repository's code), and what the
-backend does with it (as the backend reported on 2026-11-02). Section 4 lists the backend
+backend does with it (as the backend reported on 2026-11-02). Section 3 lists the backend
 changes still needed.
 
 Both buttons are off when the app starts and when each chat starts. Neither can be turned on
@@ -127,7 +127,7 @@ A second media socket for the same chat connection replaces the first. A malform
 
 The backend sends `get_media_state` right after the `media_start` ack and then once a
 second (ids `hb-1`, `hb-2`, ...); its admin page shows the state from these acks. It sends
-no other command yet (section 4).
+no other command yet (section 3).
 
 Every command gets one `command_ack` carrying the current state. **Any** command from the
 backend resets the 3-second heartbeat timer.
@@ -213,20 +213,7 @@ closing or failing all close the media socket with code 1000. `media_stop` is no
 
 ---
 
-## 3. Not yet checked on the robot
-
-- Whether Buddy's STT lets go of the microphone after it is stopped (Backend ASR shows
-  "the microphone is in use" if recording cannot start, but it may also record silence).
-- Whether Buddy's STT restarts cleanly after being stopped.
-- Whether the wide-angle camera is already running, as the guide says (frames would be
-  dropped with `CAMERA NOT STARTED` otherwise), and how fast `getGrandAngleFrame()` is.
-- The sign of the head angles. The guide says positive speed looks up (YES) or right (NO);
-  the app assumes positive angles mean the same.
-- Whether the head holds its position after the motor is disabled.
-
----
-
-## 4. Backend changes needed
+## 3. Backend changes needed
 
 1. **`move_head`:** five admin buttons (up, down, left, right, center) that send
    `{"type": "command", "data": {"id": "<unique>", "name": "move_head", "data": {"direction": "left"}}}`

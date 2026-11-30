@@ -40,11 +40,12 @@ Buddy robot "frontend" implementation with our chat app.
                         |                                                            |
               +---------+----------+                      +----------------------+   |
               |      BuddySTT      |                      |       BuddyTTS       |   |
-              |       (Ears)       | <------------------- |       (Voice)        | --+
-              | - Mic Handling     |    (Direct Echo      | - Speaking Logic     |
-              | - Stop Word Check  |     Prevention)      | - Pauses STT while   |
-              +---------+----------+                      |   talking            |
-                        |                                 +----------------------+
+              |       (Ears)       |                      |       (Voice)        | --+
+              | - Mic Handling     |                      | - Speaking Logic     |
+              | - Stop Word Check  |                      +----------------------+
+              | - Not paused while |
+              |   Buddy talks      |
+              +---------+----------+
                         | (Sends text directly)
                         v
               +---------+---------+
@@ -104,8 +105,8 @@ Not exact -- some systems offload functionality to other helpers.
 * **`MessageHandler`**: Handles the reception of messages from the backend (e.g. chat responses, emotions to display, etc.).
 
 ### 🤖 Hardware Wrappers
-* **`BuddySTT`**: Handles Speech-to-Text. Pauses on message heard until robot finishes speaking response.
-* **`BuddyTTS`**: Handles Text-to-Speech. Automatically pauses the microphone while speaking to prevent echo.
+* **`BuddySTT`**: Handles Speech-to-Text. Listens continuously from the start of a chat until the goodbye, including while Buddy speaks (the pause in `STTCallbacks` is commented out).
+* **`BuddyTTS`**: Handles Text-to-Speech, with Buddy's mouth animation, and runs a callback when the speech ends. It does not pause STT.
 * **`BehaviorTasks`**: Manages physical animations (like "Wake Up" and "Sleep").
 
 ### 🎛 Optional Buttons (off by default, usable once a chat is running)
@@ -124,13 +125,13 @@ Not exact -- some systems offload functionality to other helpers.
 1. STARTUP SEQUENCE
    [User Click] -> StatusController.start()
         |
+        +--> BuddySTT.start() (keeps listening until the chat ends, even while Buddy talks)
         +-- (Async) --> ChatSocketManager.connect()
                            |
                            +-- [Success] --> StatusController.startSuccess()
                                                   |
                                                   +--> BehaviorTasks.Wake()
                                                   +--> BuddyTTS.speak("Hello")
-                                                  +--> BuddySTT.startListening()
 
 2. ACTIVE CHAT LOOP
    [User Speech]
@@ -148,10 +149,10 @@ Not exact -- some systems offload functionality to other helpers.
         v
    StatusController.stop()
         |
-        +--> BuddyTTS.speak("Goodbye")
-        +--> BehaviorTasks.Sleep()
         +--> ChatSocketManager.endChat()
-        +--> BuddySTT.stopListening()
+        +--> BuddyTTS.speak("Goodbye")
+                |
+                +-- [Done] --> BuddySTT.pause() + BehaviorTasks.Sleep()
 ```
 
 

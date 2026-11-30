@@ -19,6 +19,7 @@ docs/
  │   ├── User_guide_2.4.pdf                  # [ignored] BuddySDK user guide, the SDK reference
  │   ├── buddy-config/                       # Robot /sdcard/Configs/ files (guide pp. 22-30)
  │   │   ├── 2026-12/                        # Current, for app ID com.example.buddychat_v2
+ │   │   │   ├── buddychat_v2.json           # Companion domain: voice triggers, WAKE_UP priority
  │   │   │   └── config.json                 # App-menu entry: Applications/<app ID>/config.json
  │   │   └── old-config/                     # [ignored] For the old app ID com.example.buddychat
  │   │       ├── buddychat.json              # Voice triggers and priorities (Companion domain)
@@ -32,6 +33,7 @@ docs/
  │   ├── buddy-media-protocol.md             # Backend ASR + Video extension, both sides
  │   └── client-protocol.md                  # Backend's chat contract; read-only copy
  └── notes/                                  # Working notes
+     ├── plans.md                            # Checklist: what is being tested, broken, or planned
      └── update-plans/                       # [ignored] Older plans, cut down to unbuilt work
          ├── audio-video-navigation-plan.md  # Research notes; later audio/video/navigation work
          └── media-implementation-plan.md    # Head control refactor, command tracking, tests

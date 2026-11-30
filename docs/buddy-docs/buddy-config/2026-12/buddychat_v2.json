@@ -1,0 +1,27 @@
+{
+  "missions": [
+    {
+      "name": "Open the app BuddyChat v2",
+      "speechTriggers": [
+        "start buddy chat",
+        "open buddy chat",
+        "buddy chat",
+        "start body chat",
+        "open body chat",
+        "body chat",
+        "open chat",
+        "chat",
+        "let's chat",
+        "lets chat",
+        "hey derrick",
+        "hey derek"
+      ],
+      "priority": "CHATBOT",
+      "waitForEndOfPriority": "WAKE_UP",
+      "killCurrent": true,
+      "stackable": true,
+      "task": "runActivity(com.example.buddychat_v2, com.example.buddychat.MainActivity)",
+      "startFromMenu": true
+    }
+  ]
+}
