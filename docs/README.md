@@ -1,8 +1,46 @@
-# BuddyChat // docs
+# BuddyChat // `docs/`
 
 This directory contains all documentation for this codebase.
 
 
+## Directory Contents
+
+Entries marked `[ignored]` are git-ignored: they exist only in a local checkout, never in
+the repository. An ignored folder's contents are ignored too.
+
+```diff
+docs/
+ ├── README.md                               # Directory map
+ │
+ ├── agent-guidelines/                       # [ignored] Agent rules, linked from CLAUDE.local.md
+ │   ├── code_organization.md                # Where code, constants, build config, and docs go
+ │   ├── coding_style.md                     # Formatting, alignment, comments, logging
+ │   └── error_handling.md                   # Validation, exceptions, fallbacks, failure logging
+ │
+ ├── buddy-docs/                             # Buddy robot and BuddySDK reference material
+ │   ├── User_guide_2.4.pdf                  # [ignored] BuddySDK user guide, the SDK reference
+ │   ├── buddy-config/                       # Robot /sdcard/Configs/ files (guide pp. 22-30)
+ │   │   ├── 2026-12/                        # Current, for app ID com.example.buddychat_v2
+ │   │   │   └── config.json                 # App-menu entry: Applications/<app ID>/config.json
+ │   │   └── old-config/                     # [ignored] For the old app ID com.example.buddychat
+ │   │       ├── buddychat.json              # Voice triggers and priorities (Companion domain)
+ │   │       ├── buddychat_OG.json           # Same, but runActivity also names MainActivity
+ │   │       ├── config_OG.json              # App-menu entry, Autostart on
+ │   │       ├── config_demo.json            # App-menu entry, floating buttons ON_TOUCH
+ │   │       └── config_nAuto.json           # App-menu entry, Autostart off
+ │   └── buddy-logs/                         # [ignored] Robot logcats, named *_<date>_<time>.logcat
+ │       └── old_app_versions/               # Logcats from older app versions
+ │
+ ├── communication-protocol/                 # Contracts with the backend (details below)
+ │   ├── buddy-media-protocol.md             # Ours: Backend ASR + Video; backend gets a copy
+ │   └── client-protocol.md                  # Backend's chat contract; read-only copy
+ │
+ └── notes/                                  # Working notes
+     └── update-plans/                       # [ignored] Media feature plans (may be outdated)
+         ├── audio-video-navigation-plan.md  # Feasibility: audio, video, remote navigation
+         ├── backend-buddy-media.md          # Backend's media contract as built (2026-11-02)
+         └── media-implementation-plan.md    # File-by-file plan for the media proof of concept
+```
 
 
 ## `communication-protocol`

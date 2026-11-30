@@ -2,9 +2,10 @@
 --------------------------------------------------------------------------------
 `com.example.buddychat.network.media.MediaFrames`
 
-Shapes follow `notes/buddy-media-protocol.md`. Telemetry copies every public
-field of each SDK sensor reading, so the backend sees whatever the SDK reports
-without a hand-written list. Images use the BMV1 binary layout.
+Shapes follow `docs/communication-protocol/buddy-media-protocol.md`. Telemetry
+copies every public field of each SDK sensor reading, so the backend sees
+whatever the SDK reports without a hand-written list. Images use the BMV1 binary
+layout.
 
 */
 package com.example.buddychat.network.media;

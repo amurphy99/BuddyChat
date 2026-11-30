@@ -3,12 +3,12 @@
 `com.example.buddychat.stt.BackendSTT`
 
 Optional, switched by the Backend ASR button during a chat
-(`notes/backend-buddy-media.md` §2). Turning it on reads the backend's
-input-mode revision, stops Buddy's STT, switches the backend to `backend` input
-mode, and then records 100 ms chunks of 16 kHz mono PCM onto the chat socket.
-Turning it off stops recording, switches the backend back to `sdk`, and restarts
-Buddy's STT. A new chat always starts in `sdk` mode, so ending the chat only
-stops recording.
+(`docs/notes/update-plans/backend-buddy-media.md` §2). Turning it on reads the
+backend's input-mode revision, stops Buddy's STT, switches the backend to
+`backend` input mode, and then records 100 ms chunks of 16 kHz mono PCM onto the
+chat socket. Turning it off stops recording, switches the backend back to `sdk`,
+and restarts Buddy's STT. A new chat always starts in `sdk` mode, so ending the
+chat only stops recording.
 
 State changes run on the main thread; recording runs on its own thread. Audio
 keeps streaming while Buddy speaks (there is no echo suppression).
@@ -44,7 +44,8 @@ public final class BackendSTT {
     private static final String TAG = "[DPU_BackendSTT]";
     private BackendSTT() {}  // Static-only class
 
-    // Audio format the backend expects (mono, signed 16-bit little-endian; `notes/client-protocol.md` §2.6)
+    // Audio format the backend expects: mono, signed 16-bit little-endian
+    // (`docs/communication-protocol/client-protocol.md` §2.6)
     public  static final int SAMPLE_RATE_HZ  = 16_000;
     public  static final int BITS_PER_SAMPLE =     16;
     private static final int CHUNK_BYTES     =  3_200;  // 100 ms of audio per audio_data frame

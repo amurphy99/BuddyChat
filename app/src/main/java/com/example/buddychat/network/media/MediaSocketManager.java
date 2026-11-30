@@ -2,7 +2,8 @@
 --------------------------------------------------------------------------------
 `com.example.buddychat.network.media.MediaSocketManager`
 
-Optional, switched by the Video button during a chat (`notes/buddy-media-protocol.md`).
+Optional, switched by the Video button during a chat
+(`docs/communication-protocol/buddy-media-protocol.md`).
 A get_control_state probe on the chat socket returns the chat connection's id;
 the media socket opens with it, and media_start returns the session id that
 every image and telemetry message carries. Each tick then sends the latest
