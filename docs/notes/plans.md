@@ -17,6 +17,8 @@ Needs the domain file pushed (Robot setup) and a build with the 2026-11-30 fixes
 - [ ] Video: check that the robot's button matches the web page; when the page says "Camera
   off", note the time, what the robot's button says, and whether it was just pressed
 - [ ] Telemetry: copy one source's values twice, a few seconds apart, with its `seq`
+- [ ] Proximity: hold a hand about 20 cm in front of each sensor on the base (front middle,
+  front left, front right, back, and each side) and note which `body` fields change
 - [ ] Both buttons on together for a few minutes
 - [ ] Whenever a chat ends by itself, note the time and what was just said
 - [ ] Afterwards: save the logcat, and the backend's Docker logs for the same times
@@ -55,9 +57,14 @@ Needs the domain file pushed (Robot setup) and a build with the 2026-11-30 fixes
   logging above should show it)
 - [ ] A clearer on-screen sign that Video is streaming, such as a green dot, besides the
   button text
-- [ ] Telemetry may be stale: two body readings copied on 2026-11-30 were identical,
+- [ ] Telemetry may be stale: two head readings copied on 2026-11-30 were identical,
   timestamps included, though the SDK sends new ones about every 100 ms
-- [ ] The body sensors report `tofError 1` and `temperatureErrors 1`, and every distance is -1
+- [ ] The head's ToF and temperature sensors never reported on 2026-11-30 (`tofError 1`,
+  `temperatureErrors 1`, timestamps 0, every distance -1); the head IMU did
+- [ ] Before any wheel work: check the base's proximity sensors in the `body` source (front and
+  back ToF, the two side ultrasound sensors), and find out which fields signal a ledge. The
+  guide documents no ledge sensor, though Buddy has `CliffFront`/`CliffBack`/`CliffLift`
+  behaviors
 - [ ] The sign of the head angles, and whether the head holds after the motor is disabled
 
 ## Chat

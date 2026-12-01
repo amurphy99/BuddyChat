@@ -31,7 +31,8 @@ docs/
  │   └── user-guide/                         # [ignored] BuddySDK user guide; its own local git repo
  │       ├── User_guide_2.4.pdf              # The guide (v2.4) as Blue Frog ships it
  │       ├── TABLE-OF-CONTENTS.md            # Start here: maps the guide's sections to files
- │       └── sections/                       # The markdown copy, one file per chapter
+ │       ├── sections/                       # The markdown copy, one file per chapter
+ │       └── sdk-2.4.4/                      # Every public API of the BuddySDK 2.4.4 library
  ├── communication-protocol/                 # Contracts with the backend (details below)
  │   ├── buddy-media-protocol.md             # Backend ASR + Video extension, both sides
  │   └── client-protocol.md                  # Backend's chat contract; read-only copy
