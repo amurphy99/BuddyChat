@@ -97,27 +97,32 @@ The first command creates the folders if they don't exist yet. The last one list
 
 
 <!-- -------------------------------------------------------------------------------- -->
-<!-- ADB Stuff -->
+<!-- ADB Stuff / Connecting to the robot -->
 <!-- -------------------------------------------------------------------------------- -->
 
-<details closed><summary>Using `adb` (`platform-tools`)</summary>
+<details closed><summary>Using <code>adb</code> (<code>platform-tools</code>) & connecting to Buddy</summary>
 
-## Using `adb`
+To run any of these `adb` commands, first start up a terminal session in the `platform-tools` folder (you can right click it and say like "open terminal window" or something).
 
-The commands below run `adb` from inside the `platform-tools` directory, on whichever computer is connected to the robot:
-
-* Replace `<path/to/file>` with the folder that holds the file on that computer. *Keep the quotes around it, in case the path has spaces.*
-
-**To connect, the computer and Buddy must be on the same Wi-Fi network.**
+To connect to the robot, make sure **Buddy is on the same Wi-Fi network as your computer**. Then in Buddy's menu, you can find what it's IP address on your Wi-Fi network is, and that is what you will use to replace the `<path/to/file>` placeholder in the connect command. To connect, just use:
 
 ```bash
 ./adb connect <robot-ip>:5555
+```
+
+Then to double check that you are connected, just run:
+```bash
 ./adb devices
 ```
 
 `./adb devices` should list `<robot-ip>:5555` as `device`.
 
+
+<hr>
+
 </details>
+
+
 
 
 
