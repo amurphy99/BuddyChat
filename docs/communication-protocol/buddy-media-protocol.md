@@ -3,13 +3,16 @@
 The optional **Backend ASR** and **Video** buttons extend the main chat protocol in
 [client-protocol.md](client-protocol.md). This file is the one description of that
 extension: what the Buddy app sends and expects (from this repository's code), and what the
-backend does with it (as the backend reported on 2026-11-02). Section 3 lists the backend
-changes still needed.
+backend does with it. The backend's own account, with its admin page, is
+`backend/chat_app/websocket/experimental/buddy/README.md` in the backend repository
+(section 3).
 
 Both buttons are off when the app starts and when each chat starts. Neither can be turned on
 until a chat is running. A failed switch or a lost connection shows a toast on the robot,
 logs a `DPU_` line, and turns that feature off; the chat itself keeps going. A failed camera
-grab or head move is only logged (and reported in the state), and Video keeps streaming.
+grab, head move, or wheel step is only logged (and reported in the state), and Video keeps
+streaming. A third button, **Wheels**, unlocks the wheels for the backend's wheel steps
+(2.4); it starts locked in every chat.
 
 The backend does not check Buddy's messages field by field. It forwards them as sent, and it
 does not answer a malformed message with an error.
@@ -88,8 +91,8 @@ socket includes `input_mode` and `input_mode_revision` in `state`:
 
 ## 2. Video (media socket)
 
-Code: `network/media/MediaSocketManager.java` and `MediaFrames.java`. Command ids are
-`video-1`, `video-2`, ...
+Code: `network/media/MediaSocketManager.java`, `MediaFrames.java`, and `MediaStats.java`.
+Command ids are `video-1`, `video-2`, ...
 
 ### 2.1 Opening
 
@@ -117,17 +120,22 @@ The backend never refuses `media_start` and ignores its body. Each one gets a ne
 A second media socket for the same chat connection replaces the first. A malformed message
 (for example, invalid JSON) closes only the media socket. There is no automatic reconnect.
 
-### 2.2 Every tick (200 ms; slower when a camera grab takes longer)
+### 2.2 Every tick
 
-1. One `telemetry` message (2.4).
-2. One BMV1 image (2.5). The frame is skipped and counted in `frames_dropped` when the
+One tick sends one frame. Video starts at 5 frames a second (a 200 ms tick), and
+`set_video_config` changes the rate until Video turns off (2.3). A tick takes longer when
+a camera grab does.
+
+1. One `telemetry` message (2.5), when 200 ms have passed since the last one. Telemetry
+   stays at five a second whatever the frame rate.
+2. One BMV1 image (2.6). The frame is skipped and counted in `frames_dropped` when the
    camera call fails or more than 512 KiB is still waiting to be sent on the socket.
 
 ### 2.3 Commands from the backend
 
 The backend sends `get_media_state` right after the `media_start` ack and then once a
-second (ids `hb-1`, `hb-2`, ...); its admin page shows the state from these acks. It sends
-no other command yet (section 3).
+second (ids `hb-1`, `hb-2`, ...); its admin page shows the state from these acks. It also
+relays the admin page's commands (ids `cmd-1`, `cmd-2`, ...).
 
 Every command gets one `command_ack` carrying the current state. **Any** command from the
 backend resets the 3-second heartbeat timer.
@@ -136,6 +144,9 @@ backend resets the 3-second heartbeat timer.
 |---|---|---|
 | `get_media_state` | `null` | `ok: true` |
 | `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, or `"Unknown direction: <x>"` |
+| `move_wheels` | `{"direction": "forward" \| "backward"}` | `ok: true` when the step started; `ok: false` with one of the refusals in 2.4, or `"Unknown direction: <x>"` |
+| `stop_wheels` | `null` | `ok: true` (the wheels are stopped as the frame arrives, before this ack) |
+| `set_video_config` | `{"fps": 10}` | `ok: true`; `ok: false` with `"Unsupported fps: <x>"` outside 1 to 20 |
 | anything else | | `ok: false`, `"Unknown command: <name>"` |
 
 ```json
@@ -145,29 +156,80 @@ backend resets the 3-second heartbeat timer.
     "id": "hb-12", "name": "get_media_state", "ok": true, "message": null,
     "state": {
       "media_session_id": "<id>",
-      "video": {"requested_fps": 5.0, "effective_fps": 5.0, "measured_fps": 4.6, "width": 640, "height": 480, "frames_sent": 230, "frames_dropped": 4},
-      "head":  {"available": true, "busy": false, "pitch_deg": 0.0, "yaw_deg": 15.0},
+      "robot_time_ms": 1796655600500,
+      "video":  {"requested_fps": 5.0, "effective_fps": 5.0, "measured_fps": 4.6, "capture_ms": 41.5, "frame_kb": 37.2, "queue_bytes": 0, "width": 640, "height": 480, "frames_sent": 230, "frames_dropped": 4},
+      "head":   {"available": true, "busy": false, "pitch_deg": 0.0, "yaw_deg": 15.0},
+      "wheels": {"unlocked": false, "moving": false, "last_stop": null},
       "last_error": null
     }
   }
 }
 ```
 
-- `measured_fps` is frames actually sent over the last second; it is `null` for the first second.
+- `robot_time_ms` is Buddy's clock (`System.currentTimeMillis`) when it built the ack. The
+  backend compares it with its own clock to work out how old an image is.
+- `requested_fps` is the rate last asked for, and `effective_fps` the rate of the tick that
+  gives it (whole milliseconds, so 15 becomes 14.93).
+- `measured_fps`, `capture_ms` (time to grab and encode one frame), and `frame_kb` (JPEG
+  size) are averages over the last second; they are `null` for the first second, and the
+  last two after a second with no frame sent. A `capture_ms` longer than the tick means the
+  camera is the limit.
+- `queue_bytes` is what the socket has not sent yet. A queue that keeps growing means the
+  network is the limit.
 - `width` and `height` are `null` until the first frame.
 - `last_error` is the most recent reason a frame was dropped (for example `CAMERA NOT STARTED`).
 - `head.busy` is true while a look move is running. `pitch_deg` and `yaw_deg` are read from
   the SDK at the time of the ack.
+- `wheels` is described in 2.4.
 
 **Look moves** go to fixed angles, at 10°/s, one at a time; the motor is disabled after each
 move. `up`/`down` set pitch to +15°/−15°, `left`/`right` set yaw to −30°/+30°, and `center`
 sets pitch to 0 and then yaw to 0. A move already in progress when Video stops is allowed to
 finish.
 
-### 2.4 Telemetry
+### 2.4 Wheel steps
 
-The latest reading from each USB sensor source, sent every tick. The backend forwards it to
-the admin page as sent.
+Code: `utils/motors/WheelMotors.java` and `WheelSafety.java`. Nothing here has run on the
+robot yet.
+
+One `move_wheels` is one step: 10 cm at 0.10 m/s with the SDK's lowest acceleration
+(`BuddyAccelerations.LOW`), after which the wheels are disabled again. Buddy does every
+safety check itself; the backend only relays the command.
+
+**The lock.** The wheels start locked in every chat. Only the **Wheels** button on Buddy's
+screen unlocks them, and only while a chat is running. The chat ending, the app screen
+closing, the button, and a touch on Buddy during a step all lock them again.
+
+**A step is refused** (`ok: false`, with the reason as `message`) when:
+
+| Reason | `message` |
+|---|---|
+| The wheels are locked | `Wheels are locked (unlock them on Buddy's screen)` |
+| A step is running | `Wheels are busy` |
+| Less than 1 s since the last step ended | `Wait a moment between wheel moves` |
+| No body sensor reading in the last 300 ms | `Body sensors are not reporting` |
+| A ledge sensor (`tof1` to `tof7`) is in alarm or error | `Ledge sensor <n> raised its alarm`, `Ledge sensor <n> reports an error` |
+| A sensor facing the travel direction is in error or switched off | `<sensor> reports an error`, `<sensor> is switched off` |
+| That sensor sees an object nearer than 300 mm | `<sensor> sees an object at <mm> mm` |
+
+Forward is checked against the three front ToF sensors and the two ultrasound sensors
+(`Center ToF`, `Left ToF`, `Right ToF`, `Left US`, `Right US`); backward against `Back ToF`.
+A distance of 0 means the sensor sees nothing; 65535 or a negative value means it is
+switched off (BuddySDK guide 2.4, pp. 43-44).
+
+**A running step is stopped** with `USB.emergencyStopMotors` when a body reading fails the
+same checks, when no reading arrives for 300 ms, when the SDK has not reported
+`WHEEL_MOVE_FINISHED` after 4 s, on `stop_wheels`, on a touch on Buddy's head or body, when
+Video turns off, when the chat ends, or when the app screen closes.
+
+In the state, `wheels.unlocked` and `wheels.moving` say where the wheels are, and
+`wheels.last_stop` is why the last step was cut short (`null` when it finished).
+
+### 2.5 Telemetry
+
+The latest reading from each USB sensor source, sent five times a second. The backend
+forwards it to the admin page as sent. About once a second the same readings are written to
+Logcat, one `DPU_MediaSocketManager` line per source starting `Sensors`.
 
 ```json
 {
@@ -193,34 +255,39 @@ the admin page as sent.
 - The same reading can be sent twice if the sensor has not reported again in between
   (check `seq`).
 
-### 2.5 Images (BMV1)
+### 2.6 Images (BMV1)
 
 One binary WebSocket message per frame: the four ASCII bytes `BMV1`, a 4-byte big-endian
 length of the JSON header, the UTF-8 JSON header, then the JPEG bytes. The backend forwards
 it byte-for-byte to admin viewers without parsing it.
 
 ```json
-{"media_session_id": "<id>", "seq": 57, "encoding": "jpeg", "width": 640, "height": 480, "rotation_deg": null, "mirrored": null}
+{"media_session_id": "<id>", "seq": 57, "captured_ms": 1796655600350, "encoding": "jpeg", "width": 640, "height": 480, "rotation_deg": null, "mirrored": null}
 ```
 
 The SDK frame (1024×768) is scaled to 640 wide, keeping its shape, at JPEG quality 70.
-`seq` counts every frame captured, including ones the socket refused.
+`seq` counts every frame captured, including ones the socket refused. `captured_ms` is
+Buddy's clock (`System.currentTimeMillis`) just before the camera call.
 
-### 2.6 Stopping
+### 2.7 Stopping
 
 The Video button, the chat ending, 3 seconds without a backend command, or the media socket
-closing or failing all close the media socket with code 1000. `media_stop` is not sent.
+closing or failing all close the media socket with code 1000, and stop a wheel step that is
+running. `media_stop` is not sent.
 
 ---
 
-## 3. Backend changes needed
+## 3. Backend and admin page
 
-1. **`move_head`:** five admin buttons (up, down, left, right, center) that send
-   `{"type": "command", "data": {"id": "<unique>", "name": "move_head", "data": {"direction": "left"}}}`
-   on the media socket and show the ack's `ok`/`message`. Buddy does not implement the
-   backend's planned `set_head_pose`, `stop_head`, or `set_video_config`; `move_head`
-   replaces the head commands, and the frame rate is fixed.
-2. **Telemetry view:** read the shape in 2.4. There is no `dropped_total`.
-3. **State view:** read the state from the heartbeat acks; Buddy sends no `media_status`,
-   `media_stop`, or `command_result`. `head.pose_age_ms`, `head.fault`, and `capabilities`
-   are no longer sent; `measured_fps` and `last_error` are now filled in.
+The backend relays everything in section 2 and adds nothing Buddy has to answer. Its side is
+described in the backend repository, in
+`backend/chat_app/websocket/experimental/buddy/README.md`: the viewer socket the admin
+page opens, the page's command list, and the link timing the backend measures from the
+heartbeat and from `robot_time_ms`. The admin page is the **Robot view**
+(`frontend/src/pages/admin/robot_view/`).
+
+- `robot_time_ms`, `captured_ms`, `wheels`, and the `video` fields `capture_ms`, `frame_kb`,
+  and `queue_bytes` were added on 2026-12-07. The backend and the page treat them as
+  optional, so an older build of this app still streams and takes head moves.
+- Buddy does not implement the backend's earlier ideas `set_head_pose` and `stop_head`, and
+  sends no `media_status`, `media_stop`, or `command_result`.
