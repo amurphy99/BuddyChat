@@ -193,8 +193,10 @@ Code: `utils/motors/WheelMotors.java` and `WheelSafety.java`. Nothing here has r
 robot yet.
 
 One `move_wheels` is one step: 10 cm at 0.10 m/s with the SDK's lowest acceleration
-(`BuddyAccelerations.LOW`), after which the wheels are disabled again. Buddy does every
-safety check itself; the backend only relays the command.
+(`BuddyAccelerations.LOW`), after which the wheels are disabled again. The speed sent to the
+SDK is positive in both directions, and `backward` sends a negative distance; that form is
+unverified, and Buddy may refuse it or move forward. Buddy does every safety check itself;
+the backend only relays the command.
 
 **The lock.** The wheels start locked in every chat. Only the **Wheels** button on Buddy's
 screen unlocks them, and only while a chat is running. The chat ending, the app screen

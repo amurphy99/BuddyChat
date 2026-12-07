@@ -14,9 +14,13 @@ notices the reason: a blocking or silent sensor, a touch on Buddy, stop_wheels,
 Video turning off, the chat ending, or the app closing. The calls that start a
 step go through the motor thread HeadMotors owns.
 
-NOTE: No wheel step has run on the robot yet. The direction signs, the
-      low-acceleration moveBuddy form (BuddyOS 1.4 or later), and every sensor
-      WheelSafety reads are unchecked.
+NOTE: No wheel step has run on the robot yet. The low-acceleration moveBuddy
+      form (BuddyOS 1.4 or later) and every sensor WheelSafety reads are
+      unchecked, and so is the direction. The guide gives it to the speed's sign
+      (2.4, p. 36), but the robot refused a negative head speed on 2026-12-07.
+      A step therefore keeps its speed positive, and Backward sends a negative
+      distance, as goStraightNoPrecision takes one (p. 37). Buddy may refuse
+      that, or ignore the sign and move forward.
 
 */
 package com.example.buddychat.utils.motors;
@@ -161,16 +165,15 @@ public final class WheelMotors {
     private static synchronized void startMove(int id, Direction wanted) {
         /*
         The SDK answers "OK" when the move starts, "WHEEL_MOVE_FINISHED" when Buddy has
-        covered the distance, and "NOK" when it refuses. The speed's sign picks the
-        direction: positive is forward (BuddySDK guide 2.4, p. 36).
+        covered the distance, and "NOK" when it refuses.
         */
         // The wheels must not start after a stop (its disable may have run before this step's enable)
         if ((id != moveId) || !moving) { disableWheels(); return; }
 
         // Straight (no angular speed), at the lowest acceleration the SDK names
-        // NOTE: Backward's negative speed is unverified (the robot refused a negative head speed)
-        final float speedMps = (wanted == Direction.FORWARD) ? STEP_SPEED_MPS : -STEP_SPEED_MPS;
-        BuddySDK.USB.moveBuddy(speedMps, 0f, STEP_DISTANCE_M, ModuleUSB.BuddyAccelerations.LOW, new IUsbCommadRsp.Stub() {
+        // NOTE: unverified; the speed stays positive, a negative distance asks for backward (header)
+        final float distanceM = (wanted == Direction.FORWARD) ? STEP_DISTANCE_M : -STEP_DISTANCE_M;
+        BuddySDK.USB.moveBuddy(STEP_SPEED_MPS, 0f, distanceM, ModuleUSB.BuddyAccelerations.LOW, new IUsbCommadRsp.Stub() {
             @Override public void onSuccess(String result) {
                 if      (result.equals("WHEEL_MOVE_FINISHED")) { endMove(id, null                          ); }
                 else if (result.equals("NOK"                )) { endMove(id, "Buddy refused the wheel move"); }

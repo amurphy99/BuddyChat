@@ -61,9 +61,11 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   name the sensor
 - [ ] Press Forward, and touch Buddy's head while it moves. It should stop, and its button
   should say "Wheels: locked"
-- [ ] Backward only after Forward has worked. Backward sends a negative speed, and Buddy
-  refused a negative head speed on 2026-12-07. If the app closes or the step times out,
-  note the time
+- [ ] Backward only after Forward has worked, and with the space in front of Buddy clear
+  as well. Backward now sends a positive speed and a negative distance, which has never
+  run: Buddy may refuse it, or ignore the sign and move forward, where only the back sensor
+  is being checked. Keep a hand ready to touch Buddy's head. Note which way it moves, and
+  if the app closes or the step times out, note the time
 - [ ] Unlock again, press Forward, then Stop right away. It should stop, and "Cut short by"
   should name the Stop button
 - [ ] Press Forward, and turn Video off on Buddy while it moves. It should stop
@@ -257,9 +259,12 @@ press Backend ASR.
   Where each ledge sensor sits, and what raises its alarm, is not documented
 - [ ] Whether the robot's BuddyOS accepts the low-acceleration form of `moveBuddy` (the
   guide says BuddyOS 1.4 or later)
-- [ ] Whether a positive speed is forward, as the guide says
-- [ ] Whether Buddy accepts Backward's negative speed (guide p. 36). It refused a negative
-  head speed on 2026-12-07, against the same guide
+- [ ] Whether a positive speed with a positive distance is forward, as the guide says
+- [ ] Whether a positive speed with a negative distance moves Buddy backward. The guide
+  gives the direction to the speed's sign (p. 36), but Buddy refused a negative head speed
+  on 2026-12-07, so since then a step keeps its speed positive and Backward sends a
+  negative distance, as the guide's `goStraightNoPrecision` takes one (p. 37). Buddy may
+  refuse that, or ignore the sign and move forward (written 2026-12-07, never run)
 - [ ] What a distance sensor reads for something closer than it can measure (if it reads 0,
   the checks see a clear path)
 - [ ] Turning, holding a button to drive, and a way to move when a sensor is broken (not
