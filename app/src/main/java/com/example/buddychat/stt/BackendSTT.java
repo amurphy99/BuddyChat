@@ -17,8 +17,11 @@ keeps streaming while Buddy speaks (there is no echo suppression).
 package com.example.buddychat.stt;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
+import android.media.AudioRecordingConfiguration;
 import android.media.MediaRecorder;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -26,10 +29,14 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import java.util.List;
+import java.util.Locale;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
 // From this project
+import com.example.buddychat.MainApplication;
 import com.example.buddychat.chat.StatusController;
 import com.example.buddychat.network.ws.ChatSocketManager;
 import com.example.buddychat.utils.ThreadUtils;
@@ -207,7 +214,7 @@ public final class BackendSTT {
         microphone.startRecording();
         if (microphone.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
             microphone.release();
-            recordingFailed("the microphone is in use");
+            recordingFailed(microphoneRefusal());
             return;
         }
 
@@ -222,6 +229,26 @@ public final class BackendSTT {
         // 4) Release the microphone
         microphone.stop();
         microphone.release();
+    }
+
+    // Say why the microphone would not start, from the recordings Android reports as active
+    private static String microphoneRefusal() {
+        /*
+        Android 9 records for one app at a time; Buddy's speech service keeps the microphone for
+        "OK Buddy" unless Companion runs the app at WAKE_UP (BuddySDK guide 2.4, p. 30).
+        */
+        // NOTE: unverified on the robot (whether Buddy's own recording shows in Android's list)
+        final AudioManager                      audio  = (AudioManager) MainApplication.getAppContext().getSystemService(Context.AUDIO_SERVICE);
+        final List<AudioRecordingConfiguration> others = audio.getActiveRecordingConfigurations();
+        if (others.isEmpty()) return "the microphone would not start, and Android reports no other recording";
+
+        // List each recording's audio source number (Android does not name the app)
+        final StringBuilder sources = new StringBuilder();
+        for (AudioRecordingConfiguration other : others) {
+            if (sources.length() > 0) { sources.append(", "); }
+            sources.append(other.getClientAudioSource());
+        }
+        return String.format(Locale.ROOT, "the microphone is held by another recording (%d active, audio source %s). Buddy keeps it for \"OK Buddy\" unless this app runs at WAKE_UP priority", others.size(), sources);
     }
 
     // Report a recording failure and switch back to Buddy's STT (called on the recorder thread)
