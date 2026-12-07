@@ -29,10 +29,10 @@ When connected to the robot, to push this file we use these commands inside of t
 ```bash
 ./adb shell mkdir -p /sdcard/Configs/Applications/com.example.buddychat_v2
 ./adb push "<path/to/file>/config.json" /sdcard/Configs/Applications/com.example.buddychat_v2/config.json
-./adb shell cat /sdcard/Configs/Applications/com.example.buddychat_v2/config.json
+./adb shell ls /sdcard/Configs/Applications/com.example.buddychat_v2
 ```
 
-The first command creates the folder if it doesn't exist yet. The last one prints the file back from the robot, to check that it arrived.
+The first command creates the folder if it doesn't exist yet. The last one lists the files in our app's folder on the robot, to check that `config.json` arrived.
 
 > *More info on pages 22-24 of the [user guide](../user-guide/User_guide_2.4.pdf), and in our markdown copy: [5. Open an App from the BuddyCore Menu](../user-guide/sections/05-buddycore-menu.md), which lists every key and its values.*
 
@@ -51,7 +51,7 @@ The first command creates the folder if it doesn't exist yet. The last one print
 The second level is a "Companion" **domain** file ([our most recent version of this file](2026-12/buddychat_v2.json)). Companion is Buddy's autonomous mode: it decides what Buddy does next, such as reacting to a touch, listening after "OK Buddy", or opening an app. This file adds a "mission" that opens our app. It sets:
 
 * the voice commands that open the app (`speechTriggers`)
-* the app's priority when it opens (`priority`) and while it runs (`waitForEndOfPriority`), explained in [Priority Levels](#priority-levels) below
+* the app's priority when it opens (`priority`) and while it runs (`waitForEndOfPriority`)
 
 
 ### Permissions
