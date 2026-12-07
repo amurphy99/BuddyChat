@@ -139,9 +139,9 @@ public final class WheelMotors {
     // Why a step may not start now (null when it may)
     @Nullable private static String refusal(Direction wanted, long now) {
         // The wheels move only when unlocked, one step at a time, with a pause between steps
-        if (!unlocked)       return "Wheels are locked (unlock them on Buddy's screen)";
-        if (moving)          return "Wheels are busy";
-        if (now < readyAtMs) return "Wait a moment between wheel moves";
+        if (!unlocked      ) { return "Wheels are locked (unlock them on Buddy's screen)"; }
+        if (moving         ) { return "Wheels are busy";                                   }
+        if (now < readyAtMs) { return "Wait a moment between wheel moves";                 }
 
         // The sensors must be reporting now (an old reading cannot show what is in the way)
         final BodySensorData body = latestBody;
@@ -149,11 +149,11 @@ public final class WheelMotors {
         return WheelSafety.blocked(wanted, body);
     }
 
-    // Enable both wheels, then start the move (runs on the motor thread)
+    // Enable both wheels, then send the move from the motor thread, not from the SDK's answer
     private static void enableThenMove(int id, Direction wanted) {
         BuddySDK.USB.enableWheels(true, new IUsbCommadRsp.Stub() {
-            @Override public void onSuccess(String result) { startMove(id, wanted); }
-            @Override public void onFailed (String error ) { endMove  (id, "The wheels could not be enabled (" + error + ")"); }
+            @Override public void onSuccess(String result) { HeadMotors.motor.post(() -> startMove(id, wanted));             }
+            @Override public void onFailed (String error ) { endMove(id, "The wheels could not be enabled (" + error + ")"); }
         });
     }
 
@@ -168,11 +168,12 @@ public final class WheelMotors {
         if ((id != moveId) || !moving) { disableWheels(); return; }
 
         // Straight (no angular speed), at the lowest acceleration the SDK names
+        // NOTE: Backward's negative speed is unverified (the robot refused a negative head speed)
         final float speedMps = (wanted == Direction.FORWARD) ? STEP_SPEED_MPS : -STEP_SPEED_MPS;
         BuddySDK.USB.moveBuddy(speedMps, 0f, STEP_DISTANCE_M, ModuleUSB.BuddyAccelerations.LOW, new IUsbCommadRsp.Stub() {
             @Override public void onSuccess(String result) {
-                if      (result.equals("WHEEL_MOVE_FINISHED")) { endMove(id, null); }
-                else if (result.equals("NOK"))                 { endMove(id, "Buddy refused the wheel move"); }
+                if      (result.equals("WHEEL_MOVE_FINISHED")) { endMove(id, null                          ); }
+                else if (result.equals("NOK"                )) { endMove(id, "Buddy refused the wheel move"); }
             }
             @Override public void onFailed(String error) { endMove(id, "The wheel move failed (" + error + ")"); }
         });
@@ -181,7 +182,7 @@ public final class WheelMotors {
     // End the step when the SDK reports it finished or failed (failure is null after a finished step)
     private static synchronized void endMove(int id, @Nullable String failure) {
         // A stopped step's late callback must not end the step that followed it
-        if ((id != moveId) || !moving) return;
+        if ((id != moveId) || !moving) { return; }
 
         release(failure);
         if (failure == null) { Log.i(TAG, String.format("%s %s step finished",   TAG, direction         )); }
@@ -253,11 +254,10 @@ public final class WheelMotors {
 
     // Stop a running step that is overdue or has lost its sensor feed (runs on the motor thread)
     private static void watch() {
-        if (!moving) return;
-
+        if (!moving) { return; }
         final long now = SystemClock.elapsedRealtime();
         if      (now - latestBodyMs > SENSOR_MAX_AGE_MS) { stop("Body sensors stopped reporting");        }
-        else if (now > deadlineMs)                       { stop("The wheel move did not finish in time"); }
+        else if (now                > deadlineMs       ) { stop("The wheel move did not finish in time"); }
         else                                             { HeadMotors.motor.postDelayed(WATCH, WATCH_INTERVAL_MS); }
     }
 }

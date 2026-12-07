@@ -13,7 +13,7 @@ import com.bfr.buddysdk.BuddySDK;
 // =======================================================================
 // Unified head motor control: YES (pitch) and NO (yaw)
 // =======================================================================
-// YES motor => angles: (-45, 45),  speed: (-49.2, 49.2)
+// YES motor => angles: (-45, 45),  speed: up to 49.2, always positive (see issueMove)
 //  NO motor => angles: ()
 public final class HeadMotors {
     private static final String TAG = "[DPU_HeadMotors]";
@@ -24,7 +24,7 @@ public final class HeadMotors {
     // -----------------------------------------------------------------------
     // Motion Parameters (angles are in degrees, speed in degrees/sec)
     // -----------------------------------------------------------------------
-    private static final float SPEED       = 10f;  // Different ranges for yes/no
+    private static final float SPEED       = 10f;  // Always positive; the target angle sets the direction
     private static final long  SETTLE_MS   =  5L;  // Short pause between steps
     private static final int   MAX_RETRIES =   2;
 
@@ -169,11 +169,11 @@ public final class HeadMotors {
             return true;
         }
 
-        // 3) Enable the motor, then move it
+        // 3) Enable the motor, then send the move from the motor thread (not from the SDK's answer)
         running = true;
         motor.post(() -> ops.enable.call(true, new IUsbCommadRsp.Stub() {
-            @Override public void onSuccess(String s) { issueMove   (ops, LOOK, angle, 0, onDone); }
-            @Override public void onFailed (String s) { enableFailed(ops, LOOK, s); running = false; }
+            @Override public void onSuccess(String s) { motor.post(() -> issueMove(ops, LOOK, angle, 0, onDone)); }
+            @Override public void onFailed (String s) { enableFailed(ops, LOOK, s); running = false;              }
         }));
         return true;
     }
@@ -189,12 +189,12 @@ public final class HeadMotors {
     private static void resetToHome(Motor m, Ops ops) {
         if (motorPreCheck(ops, true)) return;  // Run some checks before we proceed
 
-        // Checks passed; run the command
+        // Checks passed; enable, then send the move from the motor thread (not from the SDK's answer)
         running = true;
         motor.post(() -> { final String before = ops.status.call();
             ops.enable.call(true, new IUsbCommadRsp.Stub() {
-                @Override public void onSuccess(String s) { enableSuccess(ops, RES, before); issueMove(ops, RES, HOME, 0, null); }
-                @Override public void onFailed (String s) { enableFailed (ops, RES, s     ); running = false; }
+                @Override public void onSuccess(String s) { enableSuccess(ops, RES, before); motor.post(() -> issueMove(ops, RES, HOME, 0, null)); }
+                @Override public void onFailed (String s) { enableFailed (ops, RES, s     ); running = false;                                      }
             });
         });
     }
@@ -211,23 +211,21 @@ public final class HeadMotors {
         @Nullable Runnable onDone       // Runs after the move ends and the motor is disabled
     ) {
         /*
-        The SDK answers "OK" when the move starts, "NOK" when it is refused, and
-        "YES_MOVE_FINISHED" / "NO_MOVE_FINISHED" when it arrives. The speed's sign picks
-        the direction: positive looks up (YES) or right (NO) (BuddySDK guide 2.4, pp. 33-34).
+        The SDK answers "OK" at the start, "NOK" on refusal, and ops.moveFinished on arrival.
+        NOTE: This robot refuses a negative speed, which the guide allows (2.4, pp. 33-34).
         */
         if (emergencyStopped) { running = false; return; }
-        final float speed = (angle >= ops.position.call()) ? SPEED : -SPEED;
 
-        // Disable the motor when the move finishes; retry a refused move
-        ops.command.call(speed, angle, new IUsbCommadRsp.Stub() {
+        // On arrival disable the motor; retry a refused move (both from the motor thread)
+        ops.command.call(SPEED, angle, new IUsbCommadRsp.Stub() {
             @Override public void onSuccess(String result) {
-                if      (result.equals(ops.moveFinished)) { moveSuccess(ops, forCommand, angle, result); endMove(ops, forCommand, onDone); }
+                if      (result.equals(ops.moveFinished)) { moveSuccess(ops, forCommand, angle, result); motor.post(() -> endMove(ops, forCommand, onDone)); }
                 else if (result.equals("NOK"))            { onFailed(result); }
             }
             @Override public void onFailed(String err) {
                 moveFailed(ops, forCommand, angle, retries, err);
                 if ((retries < MAX_RETRIES) && !emergencyStopped) { motor.postDelayed(() -> issueMove(ops, forCommand, angle, retries + 1, onDone), SETTLE_MS); }
-                else                                              { endMove(ops, forCommand, onDone); }
+                else                                              { motor.post       (() -> endMove  (ops, forCommand, onDone));                                }
             }
         });
     }
