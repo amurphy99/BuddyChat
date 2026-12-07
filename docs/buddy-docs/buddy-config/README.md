@@ -104,7 +104,7 @@ The first command creates the folders if they don't exist yet. The last one list
 
 To run any of these `adb` commands, first start up a terminal session in the `platform-tools` folder (you can right click it and say like "open terminal window" or something).
 
-To connect to the robot, make sure **Buddy is on the same Wi-Fi network as your computer**. Then in Buddy's menu, you can find what it's IP address on your Wi-Fi network is, and that is what you will use to replace the `<path/to/file>` placeholder in the connect command. To connect, just use:
+To connect to the robot, make sure **Buddy is on the same Wi-Fi network as your computer**. Then in Buddy's menu, you can find what it's IP address on your Wi-Fi network is, and that is what you will use to replace the `<robot-ip>` placeholder in the connect command. To connect, just use:
 
 ```bash
 ./adb connect <robot-ip>:5555
