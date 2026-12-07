@@ -17,6 +17,7 @@ docs/
  │   └── error_handling.md                   # Validation, exceptions, fallbacks, failure logging
  ├── buddy-docs/                             # Buddy robot and BuddySDK reference material
  │   ├── buddy-config/                       # Robot /sdcard/Configs/ files (guide pp. 22-30)
+ │   │   ├── README.md                       # What each file does, and how to push it to Buddy
  │   │   ├── 2026-12/                        # Current, for app ID com.example.buddychat_v2
  │   │   │   ├── buddychat_v2.json           # Companion domain: voice triggers, WAKE_UP priority
  │   │   │   └── config.json                 # App-menu entry: Applications/<app ID>/config.json
