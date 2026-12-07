@@ -39,13 +39,15 @@ public final class ChatUICallbacks extends WebSocketListener {
         MessageHandler.onMessage(text);
     }
 
+    // The backend is closing the chat socket (its code says why; 1000 is a normal close)
     @Override public void onClosing(@NonNull WebSocket ws, int code, @NonNull String reason) {
-        Log.d(TAG, String.format("%s Closing: %s", TAG, reason));
+        Log.i(TAG, String.format("%s Chat socket closing (code %d): %s", TAG, code, reason));
         ws.close(code, reason);
     }
 
+    // The chat socket has closed
     @Override public void onClosed(@NonNull WebSocket ws, int code, @NonNull String reason) {
-        Log.d(TAG, String.format("%s WebSocket closed: %s", TAG, reason));
+        Log.i(TAG, String.format("%s Chat socket closed (code %d): %s", TAG, code, reason));
     }
 
     // OnFailure, ask the ChatSocketManager to retry

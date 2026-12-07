@@ -65,9 +65,10 @@ public final class UserIntent {
         // Quick negation check first
         if (NEGATION_WINDOW.matcher(utterance).find()) return Intent.NOT_END_CHAT;
 
-        // Core match (anywhere in the utterance is fine; not just start)
-        if (CORE_PAT.matcher(utterance).find()) {
-            Log.w(TAG, String.format("%s End_Chat intent detected in user utterance: %s", TAG, utterance));
+        // Core match (anywhere in the utterance is fine; not just start), logged with the words that matched
+        final Matcher match = CORE_PAT.matcher(utterance);
+        if (match.find()) {
+            Log.w(TAG, String.format("%s End_Chat intent detected (matched \"%s\") in user utterance: %s", TAG, match.group().trim(), utterance));
             return Intent.END_CHAT;
         }
 
