@@ -6,19 +6,37 @@ which is git-ignored, so those links work only in a local checkout.
 
 ## Next test session
 
-Needs the domain file pushed (Robot setup), a robot build with the 2026-12-07 changes, and
-the backend and frontend deployed from the same day. With an older robot build the new
-backend still shows the camera and takes head moves, but has no wheels, frame rate, or
-video delay.
+Needs a robot build with the 2026-12-07 changes, and the backend and frontend deployed from
+the same day. With an older robot build the new backend still shows the camera and takes
+head moves, but has no wheels, frame rate, or video delay. The domain file checks under
+Robot setup come first: Backend ASR cannot work until they pass.
 
 Everything below is done on the admin site's **Robot view** unless it says "on Buddy".
 
 **Before starting**
 
-- [ ] In Android Studio, open Settings, search for "cycle buffer", and raise the Logcat
-  buffer to about 100000 KB. On 2026-11-30 the saved logs held only the last 3 to 6 minutes
-- [ ] Start saving logcat before opening the app, and note the clock time of anything odd
-- [ ] Open the app from the BuddyCore menu, not from Android Studio
+- [ ] Save the whole session's log. In the `platform-tools` terminal, right after
+  `./adb connect <robot-ip>:5555` and before opening the app, start the command below and
+  leave it running. Stop it with Ctrl+C at the end and send `buddy-session.txt`. It has no
+  length limit; the four Android Studio logs saved on 2026-12-07 held 3 min 43 s,
+  5 min 12 s, 3 min 15 s and 18 s
+
+  ```bash
+  ./adb logcat -v threadtime > buddy-session.txt
+  ```
+
+- [ ] Whenever Buddy is restarted the capture stops by itself. Reconnect, and start it
+  again with `>>`, which adds to the file where `>` would replace it:
+
+  ```bash
+  ./adb connect <robot-ip>:5555
+  ./adb logcat -v threadtime >> buddy-session.txt
+  ```
+
+- [ ] Use a second terminal window in `platform-tools` for any other `adb` command while
+  the capture runs, and note the clock time of anything odd
+- [ ] Open the app from the BuddyCore menu, not from Android Studio (the Android Studio
+  start is its own check, under Carried over)
 - [ ] For the wheel tests, put Buddy on the floor in a clear area, never on a table, and
   keep someone beside it. A touch on Buddy's head stops it
 
@@ -43,6 +61,9 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   name the sensor
 - [ ] Press Forward, and touch Buddy's head while it moves. It should stop, and its button
   should say "Wheels: locked"
+- [ ] Backward only after Forward has worked. Backward sends a negative speed, and Buddy
+  refused a negative head speed on 2026-12-07. If the app closes or the step times out,
+  note the time
 - [ ] Unlock again, press Forward, then Stop right away. It should stop, and "Cut short by"
   should name the Stop button
 - [ ] Press Forward, and turn Video off on Buddy while it moves. It should stop
@@ -55,33 +76,126 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [ ] Latency bar: note the four tiles at 5 fps and again at 20 fps
 - [ ] Video: when the page says "Camera off", note the time, what Buddy's button says, and
   whether it was just pressed
+- [ ] Video: if no picture arrives, copy the red line under "Waiting for the first image",
+  note whether the head buttons still answer, and photograph any message Buddy showed while
+  starting. Leave Buddy running until the log is saved
 
 **Carried over**
 
-- [ ] Backend ASR: turn it on, speak, check `user_utt` on the admin page, turn it off, and
-  check that Buddy's own STT answers again
-- [ ] Head: press each of the five buttons; note whether "up" looks up and "left" looks left,
-  and whether the head stays put afterwards
+- [ ] Head: press up, down, left, right, and center, then down straight after up. Each
+  should move once, and the page should never say "busy" afterwards. Note whether "left"
+  turns to Buddy's left, and whether the head stays put afterwards
+- [ ] Android Studio start: start the app with Android Studio's play button, start a chat,
+  turn Video on, and press a head button. The head should move, the Telemetry numbers should
+  keep changing, and Buddy's three buttons should show their new states
+- [ ] Backend ASR, after the Robot setup checks: turn it on, speak, check `user_utt` on the
+  admin page, turn it off, and check that Buddy's own STT answers again. If it fails, copy
+  Buddy's message word for word: it now says whether another recording holds the microphone
 - [ ] Video and Backend ASR on together for a few minutes
 - [ ] Whenever a chat ends by itself, note the time and what was just said
-- [ ] Afterwards: save the logcat, and the backend's Docker logs for the same times
+- [ ] Afterwards: stop the log capture and send `buddy-session.txt`, with the backend's
+  Docker logs for the same times
 
 ## Robot setup
 
 - [x] BuddyChat v2 shows in the BuddyCore app menu after a reboot (2026-11-30)
-- [ ] Push the Companion domain file
-  ([buddychat_v2.json](../buddy-docs/buddy-config/2026-12/buddychat_v2.json) goes to
-  `/sdcard/Configs/Users/Default/Companion/Domain/`) and reboot, so its `WAKE_UP` priority
-  applies when the app is opened from the menu (needed for Backend ASR)
+- [x] The Companion domain file
+  ([buddychat_v2.json](../buddy-docs/buddy-config/2026-12/buddychat_v2.json)) pushed to
+  `/sdcard/Configs/Users/Default/Companion/Domain/`, followed by a reboot (2026-12-07)
+- [ ] The domain file taking effect, so the app runs at `WAKE_UP` (needed for Backend ASR).
+  On 2026-12-07 it did not: the app still opened as Buddy's default mission (`BuddyChat_v2`,
+  `USER_COMMAND`, `declared in file: null`). The checks below find out why
+
+### Domain file checks
+
+In this order, about 15 minutes, with no new build needed. The commands run in the
+`platform-tools` terminal, after `./adb connect <robot-ip>:5555`, like the ones in
+[buddy-config/README.md](../buddy-docs/buddy-config/README.md). Each searches on the robot
+itself, so it works the same from a Mac or a Windows computer and prints its answer in the
+terminal.
+
+**Check 1. Where Buddy keeps its own domain files.**
+
+```bash
+./adb shell "find /sdcard -name telebuddy.json"
+```
+
+It should print one path that ends in `/telebuddy.json`. The folder is everything before
+that. If the folder is `/sdcard/Configs/Users/Default/Companion/Domain`, our file is
+already beside Buddy's own; go to check 2. If it is another folder, copy our file there
+too, and list the folder to see that it arrived:
+
+```bash
+./adb push "<path/to/file>/buddychat_v2.json" "<folder from check 1>/buddychat_v2.json"
+./adb shell ls "<folder from check 1>"
+```
+
+If the `find` prints nothing, note that and go on.
+
+**Check 2. Whether Companion loaded our file.** Restart Buddy from its menu. As soon as its
+home screen is back:
+
+```bash
+./adb connect <robot-ip>:5555
+./adb shell "logcat -d | grep 'Add domain from sdcard'"
+```
+
+It should print one line per domain file, and one of them must be ours:
+
+```
+… Add domain from sdcard: buddychat_v2.json
+```
+
+If it prints nothing at all, the start-up lines have already left Buddy's log: restart
+again and run it sooner. If it prints Blue Frog's four files without ours, Companion is not
+reading the folder our file is in.
+
+**Check 3. Whether the menu icon uses our mission.** Open BuddyChat v2 from the menu icon,
+then:
+
+```bash
+./adb shell "logcat -d | grep -E 'Add mission|Replace by wait for end mission'"
+```
+
+| The last lines say | Meaning |
+|---|---|
+| `declared in file: buddychat_v2.json` and `priority WAKE_UP` | Our mission is in use. Start a chat and press Backend ASR: the first real test of whether `WAKE_UP` frees the microphone |
+| `Add mission: BuddyChat_v2, with priority: USER_COMMAND, declared in file: null` | The default mission again, as on 2026-12-07. Go to check 4 |
+
+**Check 4. Only if check 2 passed and check 3 did not.** Close the app, say "OK Buddy",
+wait until Buddy listens, say "open buddy chat", and run check 3's command again. After
+that, two variants of the file are worth one restart each: the mission named exactly
+`BuddyChat v2`, and the task `runActivity(com.example.buddychat_v2)`, the form the menu
+itself runs. If none works, ask Blue Frog.
+
+**Check 5. A workaround to try at any point.** In Buddy's Settings, switch "OK Buddy" off
+if there is such a switch (BuddySDK's settings list has `EnableOkBuddyWithCerence`), then
+press Backend ASR.
 
 ## Backend ASR
 
 - [x] Microphone permission prompt, and the backend accepting `set_input_mode` (2026-11-30)
 - [x] Buddy's STT restarts after Backend ASR gives up (2026-11-30)
-- [ ] Recording: every press on 2026-11-30 ended with "the microphone is in use". Buddy's
-  speech service keeps the microphone open for the "OK Buddy" wake word (`Cerence is
-  recording`), and Android 9 allows only one recording at a time. The guide's fix is the
-  domain file's `WAKE_UP` priority (p. 30)
+- [ ] Recording: every press on 2026-11-30 and 2026-12-07 ended with "the microphone is in
+  use". Buddy's speech service keeps the microphone open for the "OK Buddy" wake word
+  (`Cerence is recording`), before, during and after a chat, and Android 9 allows only one
+  recording at a time. So starting Backend ASR before the chat, or waiting longer for
+  Buddy's STT to stop, cannot help. The guide's fix is the domain file's `WAKE_UP` priority
+  (p. 30), which has never been in effect (next item)
+- [ ] The domain file has never been seen to load. When Buddy starts, Companion prints
+  `Add domain from sdcard: <file>` for each domain file it reads. The older logs in
+  `buddy-logs/old_app_versions/` hold 10 start-ups of the earlier robot, from 2025-09-15 to
+  2026-02-12, and each lists only Blue Frog's own `teamchat.json`, `spark.json`,
+  `buddydiag.json` and `telebuddy.json`. In every log, old and new, the app runs as the
+  default mission at `USER_COMMAND`, from the menu icon and from Android Studio. The
+  2026-12-07 logs have no start-up lines, so whether today's robot loaded the file is not
+  known: Robot setup's checks 1 and 2 answer it. The guide says nothing about how the menu
+  icon picks a mission (its whole text was searched; only pp. 26 to 30 mention domain files)
+- [x] When recording is refused, Buddy's message and the log say how many other recordings
+  Android reports and their audio source, and that Buddy keeps the microphone for
+  "OK Buddy" unless the app runs at `WAKE_UP` (written 2026-12-07, untested on the robot)
+- [x] A log line when each screen starts, `Screen <n> started with Companion task id …
+  and permissions …`, shows how Buddy started the app (written 2026-12-07, untested)
 - [ ] Biomarker scores for Buddy chats depend on this: the backend scores only speech it
   recognized itself, so a chat on Buddy's own STT produces none
 
@@ -90,9 +204,16 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [x] Media socket, camera frames, and the backend heartbeat: about 5 fps on the admin page
   (4.97 to 5.2), with no frames dropped (2026-11-30)
 - [x] Telemetry shows on the admin page (2026-11-30)
-- [x] Head: every button got "Head is busy" on 2026-11-30, because of the emergency-stop flag
-  `MainActivity.onDestroy` sets. The flag now clears when the screen starts, and the ack says
-  "Head motors are stopped" when that is the reason (fixed 2026-11-30, untested)
+- [x] Head, emergency stop: every button was refused on 2026-11-30, and after each Android
+  Studio start on 2026-12-07. BuddySDK restarts an app that Companion did not start, and the
+  old screen's `onDestroy` runs after the new screen's `onCreate`, so the 2026-11-30 fix
+  (clearing the flag in `onCreate`) could not work. Now only the newest screen's `onDestroy`
+  shuts down what the screens share (fixed 2026-12-07, untested on the robot)
+- [x] Head, down and left: the look code sent a negative speed, as the guide says (p. 33),
+  and Buddy refused it (`[moveYes] speed should be strictly positive`). On 2026-12-07 that
+  closed the app once and left the head on "busy" the other time; only "up" worked. The
+  speed is now always positive and the target angle sets the direction, and each follow-up
+  motor command goes out from the motor thread (fixed 2026-12-07, untested on the robot)
 - [x] Video could open two media sockets when a late probe answer arrived during a newer
   press; `openSocket` now ignores it and logs "Ignored a second probe answer" (fixed
   2026-11-30, untested)
@@ -105,16 +226,27 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   size, and send queue in the state (written 2026-12-07, untested on the robot)
 - [x] Sensor readings in logcat once a second while Video is on, in lines starting `Sensors`
   (written 2026-12-07, untested on the robot)
-- [ ] The Video button said "off" while images were still arriving (cause unknown; the
-  logging above should show it)
+- [ ] The Video button said "off" while images were still arriving (2026-11-30). Very likely
+  the Android Studio start: the old screen's `onDestroy` removed the listeners that update
+  the button labels. The Android Studio start check in the next test session confirms it
+- [ ] No picture after one restart on 2026-12-07 ("Waiting for the first image"). Buddy had
+  shown a camera message while starting, and its vision service was reopening the camera 5
+  times a second (91 times in the 18 s of log). The app only asks that service for its
+  newest picture, so the fault is on Buddy's side, and the next restart worked. What the app
+  got back from the service is not in the log. The page now shows Buddy's dropped-frame
+  reason under the waiting message (written 2026-12-07, untested)
 - [ ] A clearer on-screen sign that Video is streaming, such as a green dot, besides the
   button text
 - [ ] Telemetry may be stale: two head readings copied on 2026-11-30 were identical,
-  timestamps included, though the SDK sends new ones about every 100 ms. The logcat lines
-  starting `Sensors` now show what the app held each second
+  timestamps included, though the SDK sends new ones about every 100 ms. Very likely the
+  Android Studio start again: the old screen's `onDestroy` turned the USB sensor callback
+  off. The logcat lines starting `Sensors` now show what the app held each second
 - [ ] The head's ToF and temperature sensors never reported on 2026-11-30 (`tofError 1`,
   `temperatureErrors 1`, timestamps 0, every distance -1); the head IMU did
-- [ ] The sign of the head angles, and whether the head holds after the motor is disabled
+- [ ] The sign of the head angles: "up" (+15°) looked up on 2026-12-07; left and right are
+  unchecked. Also whether the head holds after the motor is disabled
+- [ ] A head move that Buddy never answers would leave the head on "busy" until the app
+  closes. Not seen so far, so nothing times it out
 
 ## Wheels
 
@@ -126,6 +258,8 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [ ] Whether the robot's BuddyOS accepts the low-acceleration form of `moveBuddy` (the
   guide says BuddyOS 1.4 or later)
 - [ ] Whether a positive speed is forward, as the guide says
+- [ ] Whether Buddy accepts Backward's negative speed (guide p. 36). It refused a negative
+  head speed on 2026-12-07, against the same guide
 - [ ] What a distance sensor reads for something closer than it can measure (if it reads 0,
   the checks see a clear path)
 - [ ] Turning, holding a button to drive, and a way to move when a sensor is broken (not
@@ -139,6 +273,12 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   calls `StatusController.stop`). Since 2026-12-07 the log names what ended each chat (the
   button, the phrase that matched, or the screen closing), and the screen's pause, resume,
   and stop
+- [ ] The opposite also happens: "I don't think so but we should stop the chat" did not end
+  the chat on 2026-12-07, because `UserIntent` treats a "don't" up to 40 characters before
+  "stop" as a refusal
+- [ ] After the app closes by itself, Buddy still believes it is open: it shows its face and
+  ignores touches until the menu is opened and the icon tapped again (seen 2026-12-07,
+  after the head crash)
 - [ ] When the backend closes the chat socket, the app does not end the chat on its side.
   The close and its code are logged since 2026-12-07
 - [ ] Buddy's STT hears Buddy: it is not paused while Buddy speaks, and on 2026-11-30 it
