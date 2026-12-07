@@ -20,6 +20,7 @@ import com.bfr.buddysdk.BuddySDK;
 
 // From this project
 import com.example.buddychat.utils.audio_triangulation.AudioTracking;
+import com.example.buddychat.utils.motors.WheelMotors;
 
 // ====================================================================
 // SensorListener
@@ -63,15 +64,18 @@ public final class SensorListener {
         @Override public void ReceiveMotorMotionData(MotorMotionData d) throws RemoteException { keep("motor_motion", d); }
         @Override public void ReceiveMotorHeadData  (MotorHeadData   d) throws RemoteException { keep("motor_head",   d); }
 
-        // Body touch sensors
+        // Body sensors: the distance and ledge readings guard wheel steps, and a touch stops one
         @Override public void ReceiveBodySensorData (BodySensorData  d) throws RemoteException {
             keep("body", d);
+            WheelMotors.onBodyReading(d);
+            if (d.sensor1Touch || d.sensor2Touch || d.sensor3Touch) { WheelMotors.onTouched(); }
             if (touchEnabled.get()) { TouchSensors.onTouchSample(d.sensor1Touch, d.sensor2Touch, d.sensor3Touch, "BODY"); }
         }
 
-        // Head touch sensors
+        // Head touch sensors (a touch stops a wheel step)
         @Override public void ReceiveHeadSensorData (HeadSensorData  d) throws RemoteException {
             keep("head", d);
+            if (d.firstTouchSensor || d.secondTouchSensor || d.thirdTouchSensor) { WheelMotors.onTouched(); }
             if (touchEnabled.get()) { TouchSensors.onTouchSample(d.firstTouchSensor, d.secondTouchSensor, d.thirdTouchSensor, "HEAD"); }
         }
 

@@ -17,6 +17,7 @@ import com.example.buddychat.tts.BuddyTTS;
 import com.example.buddychat.utils.UiUtils;
 import com.example.buddychat.utils.behavior.BehaviorTasks;
 import com.example.buddychat.utils.behavior.Emotions;
+import com.example.buddychat.utils.motors.WheelMotors;
 
 // ================================================================================
 // StatusController
@@ -53,10 +54,10 @@ public final class StatusController {
         ChatSocketManager.connect(); // The SocketManager will call 'startSuccess()' if it works, or 'showError()' if it fails.
     }
 
-    /** Stops the chat cleanly (UI button press or "stop chat" voice command). */
-    public static void stop() {
+    // Stop the chat cleanly, logging what asked for it (the button, a spoken phrase, or the screen closing)
+    public static void stop(String reason) {
         stopRequested.set(true); // Raise flag immediately
-        stopInternal("User requested stop");
+        stopInternal(reason);
     }
 
 
@@ -103,9 +104,10 @@ public final class StatusController {
         boolean wasAwake = isChatActive.get();
         updateState(false); // Mark as offline immediately
 
-        // 2. Turn off Backend ASR and Video (nothing happens when they are already off)
+        // 2. Turn off Backend ASR and Video, and lock the wheels (nothing happens when they are already off or locked)
         BackendSTT        .reset();
         MediaSocketManager.stop ("the chat ended");
+        WheelMotors       .lock ("the chat ended");
 
         // 3. Kill the Network -- ToDo: Do I need to guard for if the chat wasn't active?
         ChatSocketManager.endChat(); // Sends "end_chat" JSON and closes socket

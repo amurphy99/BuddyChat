@@ -27,6 +27,7 @@ import com.example.buddychat.tts.SetupTTS;
 import com.example.buddychat.utils.behavior.BehaviorTasks;
 import com.example.buddychat.utils.behavior.Emotions;
 import com.example.buddychat.utils.motors.HeadMotors;
+import com.example.buddychat.utils.motors.WheelMotors;
 import com.example.buddychat.utils.sensors.SensorListener;
 
 
@@ -45,6 +46,7 @@ public class MainActivity extends BuddyActivity {
     private Button   buttonStartEnd;   // Start or end the chat/backend websocket connection
     private Button   buttonBackendAsr; // Switch between Buddy's STT and backend STT (bottom right)
     private Button   buttonVideo;      // Start or stop the camera and sensor stream (bottom left)
+    private Button   buttonWheels;     // Lock or unlock the wheels for the backend's steps (bottom center)
 
     // WebSocket related ToDo: IDK if this was needed anymore...
     private STTCallbacks sttCallbacks;
@@ -82,9 +84,10 @@ public class MainActivity extends BuddyActivity {
             }
         });
 
-        // Show the Backend ASR and Video states on their buttons
+        // Show the Backend ASR, Video, and wheel lock states on their buttons
         BackendSTT        .setListener(this::updateMediaButtons);
         MediaSocketManager.setListener(this::updateMediaButtons);
+        WheelMotors       .setListener(this::updateMediaButtons);
         updateMediaButtons();
     }
 
@@ -117,6 +120,11 @@ public class MainActivity extends BuddyActivity {
     // ================================================================================
     // System Behavior (Pause, Resume, Destroy)
     // ================================================================================
+    // Note when the screen is covered, hidden, or shown again (a saved log then tells a closed app from a covered one)
+    @Override public void onPause () { super.onPause (); Log.i(TAG, String.format("%s onPause",  TAG)); }
+    @Override public void onResume() { super.onResume(); Log.i(TAG, String.format("%s onResume", TAG)); }
+    @Override public void onStop  () { super.onStop  (); Log.i(TAG, String.format("%s onStop",   TAG)); }
+
     /** Only release our own stuff inside it, nothing SDK related... */
     @Override public void onDestroy() {
         Log.i(TAG, String.format("%s <==================== onDestroy ====================>", TAG));
@@ -128,9 +136,10 @@ public class MainActivity extends BuddyActivity {
         StatusController  .setListener(null);
         BackendSTT        .setListener(null);
         MediaSocketManager.setListener(null);
+        WheelMotors       .setListener(null);
 
-        // Make sure Buddy stops talking/listening
-        StatusController.stop(); // Safe to call even if already stopped
+        // Make sure Buddy stops talking/listening (this also stops and locks the wheels)
+        StatusController.stop("the app screen closed"); // Safe to call even if already stopped
 
         // Clean up sensors ToDo: Audio would go here if it was enabled
         SensorListener.setTouchSensorsEnabled(false);
@@ -150,8 +159,8 @@ public class MainActivity extends BuddyActivity {
      * Note: We do NOT update the button text here manually. We wait for the StatusController to tell us the state actually changed. */
     public void toggleChat() {
         // Robot is running -> Tell it to Stop; Robot is sleeping -> Tell it to Start
-        if (StatusController.isActive()) { StatusController.stop (); }
-        else                             { StatusController.start(); }
+        if (StatusController.isActive()) { StatusController.stop ("the End Chat button"); }
+        else                             { StatusController.start();                      }
     }
 
     // --------------------------------------------------------------------------------
@@ -163,6 +172,7 @@ public class MainActivity extends BuddyActivity {
         buttonStartEnd   = findViewById(R.id.buttonStartEnd  );
         buttonBackendAsr = findViewById(R.id.buttonBackendAsr);
         buttonVideo      = findViewById(R.id.buttonVideo     );
+        buttonWheels     = findViewById(R.id.buttonWheels    );
     }
 
     /** Set button listeners */
@@ -184,6 +194,12 @@ public class MainActivity extends BuddyActivity {
         buttonVideo.setOnClickListener(v -> {
             if (MediaSocketManager.state() == MediaSocketManager.State.OFF) { MediaSocketManager.start();                   }
             else                                                            { MediaSocketManager.stop ("the Video button"); }
+        });
+
+        // Wheels: unlock them for the backend's steps, or lock them again (which also stops a step)
+        buttonWheels.setOnClickListener(v -> {
+            if (WheelMotors.isUnlocked()) { WheelMotors.lock  ("the Wheels button"); }
+            else                          { WheelMotors.unlock();                    }
         });
     }
 
@@ -208,6 +224,7 @@ public class MainActivity extends BuddyActivity {
         runOnUiThread(() -> {
             buttonBackendAsr.setText(getString(R.string.backend_asr_button, BackendSTT        .state().name().toLowerCase(Locale.ROOT)));
             buttonVideo     .setText(getString(R.string.video_button,       MediaSocketManager.state().name().toLowerCase(Locale.ROOT)));
+            buttonWheels    .setText(getString(R.string.wheels_button,      WheelMotors.isUnlocked() ? "unlocked" : "locked"));
         });
     }
 

@@ -42,10 +42,10 @@ public final class HeadMotors {
     private static final float LOOK_YAW_DEG   = 30f;  // Right is positive
 
     // -----------------------------------------------------------------------
-    // Motor Thread (serialize all commands)
+    // Motor Thread (serialize all commands; WheelMotors posts its commands here too)
     // -----------------------------------------------------------------------
     private static final HandlerThread motorThread = new HandlerThread("MotorBus");
-    private static final Handler       motor;
+    static final Handler               motor;
     static { motorThread.start(); motor = new Handler(motorThread.getLooper()); }
 
     // -----------------------------------------------------------------------

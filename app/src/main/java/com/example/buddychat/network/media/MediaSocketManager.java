@@ -1,4 +1,4 @@
-/* Stream camera frames and sensor readings to the backend, and take head look commands.
+/* Stream camera frames and sensor readings to the backend, and take its robot commands.
 --------------------------------------------------------------------------------
 `com.example.buddychat.network.media.MediaSocketManager`
 
@@ -6,14 +6,16 @@ Optional, switched by the Video button during a chat
 (`docs/communication-protocol/buddy-media-protocol.md`).
 A get_control_state probe on the chat socket returns the chat connection's id;
 the media socket opens with it, and media_start returns the session id that
-every image and telemetry message carries. Each tick then sends the latest
-sensor readings and one JPEG. The backend sends get_media_state every second and
-each one is answered with the current state; after 3 seconds without any backend
-command the stream stops itself. Camera and head failures are logged, and the
-stream keeps going.
+every image and telemetry message carries. Each tick then sends one JPEG, and
+the latest sensor readings go out five times a second. The backend sends
+get_media_state every second and each one is answered with the current state;
+after 3 seconds without any backend command the stream stops itself. The backend
+can also turn the head, change the frame rate, and ask for one wheel step.
+Camera, head, and wheel failures are logged, and the stream keeps going.
 
 Every field lives on one worker thread: button presses, socket callbacks, and
-the stream loop are all posted to it.
+the stream loop are all posted to it. The one exception is stop_wheels, which
+stops the wheels on the socket's own thread before its turn on the worker.
 
 */
 package com.example.buddychat.network.media;
@@ -27,6 +29,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 
 import okhttp3.Request;
 import okhttp3.Response;
@@ -43,6 +46,7 @@ import com.example.buddychat.network.api.TokenManager;
 import com.example.buddychat.network.ws.ChatSocketManager;
 import com.example.buddychat.utils.UiUtils;
 import com.example.buddychat.utils.motors.HeadMotors;
+import com.example.buddychat.utils.motors.WheelMotors;
 import com.example.buddychat.utils.sensors.SensorListener;
 import com.example.buddychat.utils.vision.CameraFrames;
 
@@ -58,10 +62,15 @@ public final class MediaSocketManager {
     // Prefix of this class's command ids (MessageHandler routes the chat-socket probe's ack here)
     public static final String ID_PREFIX = "video-";
 
+    // Frame rates (one frame per tick; set_video_config changes the tick)
+    private static final double DEFAULT_FPS =  5.0;  // Rate at every start
+    private static final double MIN_FPS     =  1.0;  // Slowest rate the backend may ask for
+    private static final double MAX_FPS     = 20.0;  // Fastest rate the backend may ask for
+
     // Stream timing and limits
-    private static final long TICK_MS              =         200L;  // One frame and one telemetry message per tick
+    private static final long TELEMETRY_MS         =         200L;  // One telemetry message this often, whatever the frame rate
+    private static final long SENSOR_LOG_MS        =       1_000L;  // One Logcat line per sensor source this often
     private static final long HEARTBEAT_TIMEOUT_MS =       3_000L;  // Stop after this long without a backend command
-    private static final long FPS_WINDOW_MS        =       1_000L;  // Window for the measured frame rate
     private static final long MAX_QUEUE_BYTES      = 512 * 1_024L;  // Skip a frame while this much is still unsent
 
     // Where the switch is (shown on the button)
@@ -84,8 +93,14 @@ public final class MediaSocketManager {
     private static int                 commandCount;   // Makes each command id unique
     private static long                lastCommandMs;  // Last backend command, on the elapsedRealtime clock
 
+    // Stream loop (set at each media_start; the times are on the elapsedRealtime clock)
+    private static double requestedFps;     // Rate the backend last asked for
+    private static long   tickMs;           // Time between frames at that rate
+    private static long   nextTelemetryMs;  // Earliest next telemetry message
+    private static long   nextSensorLogMs;  // Earliest next copy of the sensor readings in Logcat
+
     // Counters for the state report (replaced at each media_start)
-    private static Stats stats = new Stats();
+    private static MediaStats stats = new MediaStats();
 
     // Screen to notify when the state changes (set on the main thread, read here)
     @Nullable private static volatile Runnable listener;
@@ -159,27 +174,40 @@ public final class MediaSocketManager {
     // Start streaming once the backend accepts media_start (Buddy sends no other media command)
     private static void onMediaStartAck(JSONObject data) throws JSONException {
         if (!data.getBoolean("ok")) { stopNow("media_start was rejected (" + data.get("message") + ")", true, null); return; }
-        sessionId     = data.getJSONObject("state").getString("media_session_id");
-        stats         = new Stats();
-        lastCommandMs = SystemClock.elapsedRealtime();
+        sessionId       = data.getJSONObject("state").getString("media_session_id");
+        stats           = new MediaStats();
+        nextTelemetryMs = 0L;
+        nextSensorLogMs = 0L;
+        lastCommandMs   = SystemClock.elapsedRealtime();
+        setFrameRate(DEFAULT_FPS);
         setState(State.ON);
         Log.i(TAG, String.format("%s Video on (media session %s)", TAG, sessionId));
         worker.post(TICK);
     }
 
+
+    // --------------------------------------------------------------------------------
+    // Backend Commands
+    // --------------------------------------------------------------------------------
     // Answer one backend command; every command also counts as the heartbeat
     private static void onCommand(JSONObject data) throws JSONException {
         final String id   = data.getString("id"  );
         final String name = data.getString("name");
         lastCommandMs = SystemClock.elapsedRealtime();
 
-        // get_media_state is the heartbeat; move_head turns the head
+        // get_media_state is the heartbeat; stop_wheels already ran in Listener.onMessage
         final String error;
         switch (name) {
-            case "get_media_state" : error = null;                                 break;
-            case "move_head"       : error = moveHead(data.getJSONObject("data")); break;
-            default                : error = "Unknown command: " + name;
+            case "get_media_state"  : error = null;                                       break;
+            case "stop_wheels"      : error = null;                                       break;
+            case "move_head"        : error = moveHead      (data.getJSONObject("data")); break;
+            case "move_wheels"      : error = moveWheels    (data.getJSONObject("data")); break;
+            case "set_video_config" : error = setVideoConfig(data.getJSONObject("data")); break;
+            default                 : error = refuse("Unknown command: " + name);
         }
+
+        // Note each accepted command but the heartbeat, then answer with the state it left
+        if ((error == null) && !name.equals("get_media_state")) Log.i(TAG, String.format("%s Command accepted: %s %s", TAG, name, data.opt("data")));
         socket.send(MediaFrames.ack(id, name, error, stateReport()));
     }
 
@@ -188,98 +216,123 @@ public final class MediaSocketManager {
         final String          direction = body.getString("direction");
         final HeadMotors.Look look;
         try                                { look = HeadMotors.Look.valueOf(direction.toUpperCase(Locale.ROOT)); }
-        catch (IllegalArgumentException e) { return "Unknown direction: " + direction;                       }
+        catch (IllegalArgumentException e) { return refuse("Unknown direction: " + direction);               }
 
         // Start the look, or say why not (stopped since the app screen closed, or busy)
         if (HeadMotors.look(look)) return null;
         return HeadMotors.emergencyStopped ? "Head motors are stopped (the app screen closed)" : "Head is busy";
     }
 
+    // Start one wheel step from a move_wheels body; null when it started, otherwise why it did not
+    @Nullable private static String moveWheels(JSONObject body) throws JSONException {
+        final String                direction = body.getString("direction");
+        final WheelMotors.Direction step;
+        try                                { step = WheelMotors.Direction.valueOf(direction.toUpperCase(Locale.ROOT)); }
+        catch (IllegalArgumentException e) { return refuse("Unknown direction: " + direction);                     }
+        return WheelMotors.step(step);
+    }
+
+    // Change the frame rate from a set_video_config body; null when it changed, otherwise why it did not
+    @Nullable private static String setVideoConfig(JSONObject body) throws JSONException {
+        // Written so that a rate that is not a number is refused too
+        final double fps = body.getDouble("fps");
+        if (!((fps >= MIN_FPS) && (fps <= MAX_FPS))) return refuse("Unsupported fps: " + fps);
+
+        setFrameRate(fps);
+        Log.i(TAG, String.format(Locale.ROOT, "%s Frame rate set to %.1f fps (one frame every %d ms)", TAG, fps, tickMs));
+        return null;
+    }
+
+    // Set the rate the backend asked for, and the tick that gives it
+    private static void setFrameRate(double fps) {
+        requestedFps = fps;
+        tickMs       = Math.round(1_000.0 / fps);
+    }
+
+    // Log a command this class refuses itself, and return the reason (HeadMotors and WheelMotors log their own refusals)
+    private static String refuse(String reason) {
+        Log.w(TAG, String.format("%s Command refused: %s", TAG, reason));
+        return reason;
+    }
+
 
     // ================================================================================
     // Stream Loop
     // ================================================================================
-    // One tick: check the heartbeat, send the sensor readings, then send one camera frame
+    // One tick: check the heartbeat, send the sensor readings when due, then send one camera frame
     private static void tick() {
         final long startMs = SystemClock.elapsedRealtime();
 
         // 1) Stop when the backend has gone quiet
         if (startMs - lastCommandMs > HEARTBEAT_TIMEOUT_MS) { stopNow("no heartbeat from the backend", true, null); return; }
 
-        // 2) Latest reading from every sensor (a failed send is reported by onClosing or onFailure)
-        socket.send(MediaFrames.telemetry(sessionId, SensorListener.latestReadings()));
+        // 2) Latest reading from every sensor, at its own pace
+        if (startMs >= nextTelemetryMs) sendTelemetry(startMs);
 
         // 3) One camera frame, skipped while the socket is still sending older data
         if (socket.queueSize() > MAX_QUEUE_BYTES) { dropFrame("the network is behind"); }
         else                                      { sendFrame();                         }
 
-        // 4) Measured frame rate over the last window
-        if (startMs - stats.windowStartMs >= FPS_WINDOW_MS) {
-            stats.measuredFps     = (stats.framesSent - stats.windowStartSent) * 1_000.0 / (startMs - stats.windowStartMs);
-            stats.windowStartMs   = startMs;
-            stats.windowStartSent = stats.framesSent;
-        }
+        // 4) Averages for the state report, once per window
+        stats.closeWindow(startMs);
 
         // 5) Next tick, keeping the cadence when the capture was quick
-        worker.postDelayed(TICK, Math.max(0L, TICK_MS - (SystemClock.elapsedRealtime() - startMs)));
+        worker.postDelayed(TICK, Math.max(0L, tickMs - (SystemClock.elapsedRealtime() - startMs)));
+    }
+
+    // Send the newest sensor readings (a failed send is reported by onClosing or onFailure)
+    private static void sendTelemetry(long nowMs) {
+        final Map<String, SensorListener.Reading> readings = SensorListener.latestReadings();
+        socket.send(MediaFrames.telemetry(sessionId, readings));
+        nextTelemetryMs = nowMs + TELEMETRY_MS;
+
+        // Copy them to Logcat about once a second, so a saved log shows what each sensor read and when
+        if (nowMs < nextSensorLogMs) return;
+        nextSensorLogMs = nowMs + SENSOR_LOG_MS;
+        for (Map.Entry<String, SensorListener.Reading> reading : readings.entrySet()) {
+            Log.d(TAG, String.format("%s Sensors %s", TAG, MediaFrames.sample(reading.getKey(), reading.getValue())));
+        }
     }
 
     // Capture and send one frame (an SDK camera failure only drops this frame)
     private static void sendFrame() {
+        // 1) Grab and encode, noting when (Buddy's wall clock) and for how long
+        final long               capturedMs = System.currentTimeMillis();
+        final long               startMs    = SystemClock.elapsedRealtime();
         final CameraFrames.Frame frame;
         try                             { frame = CameraFrames.capture(); }
         catch (IllegalStateException e) { dropFrame(String.valueOf(e.getMessage())); return; }
+        final long tookMs = SystemClock.elapsedRealtime() - startMs;
 
-        // Send it, and record its size for the state report
-        if (!socket.send(MediaFrames.image(sessionId, ++stats.frameSeq, frame))) { dropFrame("the media socket is closing"); return; }
-        stats.framesSent++;
-        stats.width  = frame.width;
-        stats.height = frame.height;
+        // 2) Send it, and count it for the state report
+        if (!socket.send(MediaFrames.image(sessionId, stats.nextSeq(), capturedMs, frame))) { dropFrame("the media socket is closing"); return; }
+        stats.sent(frame, tookMs);
     }
 
     // Count a skipped frame, logging its reason once until a different reason comes up
     private static void dropFrame(String reason) {
-        stats.framesDropped++;
-        if (reason.equals(stats.lastError)) return;
-        stats.lastError = reason;
-        Log.w(TAG, String.format("%s Frame dropped: %s", TAG, reason));
+        if (stats.dropped(reason)) Log.w(TAG, String.format("%s Frame dropped: %s", TAG, reason));
     }
 
     // Current media state, sent with every command answer (null where a value is unknown)
     private static JSONObject stateReport() {
-        final double targetFps = 1_000.0 / TICK_MS;
         return MediaFrames.object(
             "media_session_id", sessionId,
-            "video", MediaFrames.object(
-                "requested_fps",  targetFps,
-                "effective_fps",  targetFps,
-                "measured_fps",   stats.measuredFps,
-                "width",          stats.width,
-                "height",         stats.height,
-                "frames_sent",    stats.framesSent,
-                "frames_dropped", stats.framesDropped
-            ),
+            "robot_time_ms",    System.currentTimeMillis(),
+            "video",            stats.report(requestedFps, 1_000.0 / tickMs, socket.queueSize()),
             "head", MediaFrames.object(
                 "available", !HeadMotors.emergencyStopped,
                 "busy",      HeadMotors.running,
                 "pitch_deg", HeadMotors.pitchDeg(),
                 "yaw_deg",   HeadMotors.yawDeg()
             ),
-            "last_error", stats.lastError
+            "wheels", MediaFrames.object(
+                "unlocked",  WheelMotors.isUnlocked(),
+                "moving",    WheelMotors.isMoving(),
+                "last_stop", WheelMotors.lastStop()
+            ),
+            "last_error", stats.lastError()
         );
-    }
-
-    // Counters and measurements for the state report
-    private static final class Stats {
-        long              frameSeq;                                         // Frames sent, as numbered in the image header
-        long              framesSent;                                       // Frames handed to the socket
-        long              framesDropped;                                    // Frames skipped (camera error or backed-up socket)
-        long              windowStartMs = SystemClock.elapsedRealtime();    // Start of the frame-rate window
-        long              windowStartSent;                                  // framesSent at the window's start
-        @Nullable Double  measuredFps;                                      // Null until the first window ends
-        @Nullable Integer width;                                            // Null until the first frame
-        @Nullable Integer height;
-        @Nullable String  lastError;                                        // Most recent dropped-frame reason
     }
 
 
@@ -288,8 +341,13 @@ public final class MediaSocketManager {
     // --------------------------------------------------------------------------------
     // Hand each OkHttp callback to the worker, ignoring a socket that has since been closed
     private static final class Listener extends WebSocketListener {
-        @Override public void onOpen   (@NonNull WebSocket ws, @NonNull Response response) { worker.post(() -> { if (ws == socket) sendMediaStart(); }); }
-        @Override public void onMessage(@NonNull WebSocket ws, @NonNull String   text    ) { worker.post(() -> { if (ws == socket) onText(text);     }); }
+        @Override public void onOpen(@NonNull WebSocket ws, @NonNull Response response) { worker.post(() -> { if (ws == socket) sendMediaStart(); }); }
+
+        // Stop the wheels at once (the worker may be inside a camera capture), then queue the frame as usual
+        @Override public void onMessage(@NonNull WebSocket ws, @NonNull String text) {
+            if (text.contains("\"stop_wheels\"")) WheelMotors.stop("the Robot view's Stop button");
+            worker.post(() -> { if (ws == socket) onText(text); });
+        }
 
         // The backend closes the media socket when the chat ends or is replaced (code 4004)
         @Override public void onClosing(@NonNull WebSocket ws, int code, @NonNull String reason) {
@@ -306,7 +364,8 @@ public final class MediaSocketManager {
     private static void stopNow(String reason, boolean failed, @Nullable Throwable cause) {
         if (state == State.OFF) return;
 
-        // 1) Stop the loop and close the socket (its later callbacks are ignored)
+        // 1) Stop a wheel step (nobody can watch it now), the loop, and the socket (its later callbacks are ignored)
+        WheelMotors.stop("Video turned off");
         worker.removeCallbacks(TICK);
         if (socket != null) { socket.close(1000, "video off"); socket = null; }  // Normal WebSocket closure
         sessionId = null;

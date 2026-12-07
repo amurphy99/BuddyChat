@@ -64,21 +64,30 @@ final class MediaFrames {
     // --------------------------------------------------------------------------------
     // Telemetry and Images
     // --------------------------------------------------------------------------------
-    // Latest reading from every sensor source, with every field the SDK provides
+    // Latest reading from every sensor source
     static String telemetry(String sessionId, Map<String, SensorListener.Reading> readings) {
         final JSONArray samples = new JSONArray();
-        for (Map.Entry<String, SensorListener.Reading> reading : readings.entrySet()) {
-            samples.put(object("source", reading.getKey(), "seq", reading.getValue().seq, "values", fields(reading.getValue().data)));
-        }
+        for (Map.Entry<String, SensorListener.Reading> reading : readings.entrySet()) { samples.put(sample(reading.getKey(), reading.getValue())); }
         return object("type", "telemetry", "data", object("media_session_id", sessionId, "samples", samples)).toString();
     }
 
+    // One source's reading: its name, its count so far, and every field the SDK provides
+    static JSONObject sample(String source, SensorListener.Reading reading) {
+        return object("source", source, "seq", reading.seq, "values", fields(reading.data));
+    }
+
     // One camera frame: "BMV1", the header's byte length (big-endian), the JSON header, then the JPEG
-    static ByteString image(String sessionId, long seq, CameraFrames.Frame frame) {
+    static ByteString image(
+        String             sessionId,   // Media session the frame belongs to
+        long               seq,         // Frame number within that session
+        long               capturedMs,  // When the frame was grabbed (System.currentTimeMillis clock)
+        CameraFrames.Frame frame        // The JPEG and the size it was encoded at
+    ) {
         // 1) JSON header (orientation is unknown, so it is null)
         final byte[] header = object(
             "media_session_id", sessionId,
             "seq",              seq,
+            "captured_ms",      capturedMs,
             "encoding",         "jpeg",
             "width",            frame.width,
             "height",           frame.height,

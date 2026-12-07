@@ -20,4 +20,7 @@
     <string name="backend_asr_button">Backend ASR: %1$s</string>
     <string name="video_button"      >Video: %1$s</string>
 
+    <!-- Wheels button (%1$s is locked or unlocked) -->
+    <string name="wheels_button">Wheels: %1$s</string>
+
 </resources>

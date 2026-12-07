@@ -45,7 +45,7 @@ public final class STTCallbacks  {
         // 3. Did the user ask to end the chat?
         if (chatEnded) {
             Log.w(TAG, String.format("%s User intent detected: END CHAT", TAG));
-            StatusController.stop(); // StatusController handles the shutdown
+            StatusController.stop("the user said an end-chat phrase"); // StatusController handles the shutdown
             return;
         }
 

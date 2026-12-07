@@ -83,7 +83,7 @@ public final class ChatSocketManager {
         } else {
             Log.e(TAG, "All connection retries failed.");
             StatusController.showError("Connection Failed");
-            StatusController.stop();
+            StatusController.stop("the chat socket could not connect");
         }
     }
 
