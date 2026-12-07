@@ -1,5 +1,6 @@
 package com.example.buddychat;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.widget.Button;
@@ -51,6 +52,11 @@ public class MainActivity extends BuddyActivity {
     // WebSocket related ToDo: IDK if this was needed anymore...
     private STTCallbacks sttCallbacks;
 
+    // Screens created in this process, and this screen's place in that count
+    // (BuddySDK replaces a screen Companion did not start; the old one is destroyed last)
+    private static int screensCreated = 0;
+    private        int screenNumber;
+
     // ================================================================================
     // Startup code (should any of this go in onSDKReady() instead?)
     // ================================================================================
@@ -59,6 +65,11 @@ public class MainActivity extends BuddyActivity {
         // Setup the app & layout
         super.onCreate(savedInstanceState);
         Log.i(TAG, String.format("%s <==================== onCreate ====================>", TAG));
+
+        // Number this screen and log how it was started (a null task id: not by Companion)
+        final Intent launch = getIntent();
+        screenNumber = ++screensCreated;
+        Log.i(TAG, String.format("%s Screen %d started with Companion task id %s and permissions %s", TAG, screenNumber, launch.getStringExtra("com.bfr.buddy.companion.TASK_ID"), launch.getStringExtra("com.bfr.buddy.companion.PERMISSIONS")));
 
         // Guarantee a clean slate every time the app opens
         // (an earlier screen's onDestroy stopped the chat and blocked head moves)
@@ -125,9 +136,12 @@ public class MainActivity extends BuddyActivity {
     @Override public void onResume() { super.onResume(); Log.i(TAG, String.format("%s onResume", TAG)); }
     @Override public void onStop  () { super.onStop  (); Log.i(TAG, String.format("%s onStop",   TAG)); }
 
-    /** Only release our own stuff inside it, nothing SDK related... */
+    // Release what the app holds when its newest screen closes (nothing SDK related)
     @Override public void onDestroy() {
-        Log.i(TAG, String.format("%s <==================== onDestroy ====================>", TAG));
+        Log.i(TAG, String.format("%s <==================== onDestroy ====================> (screen %d of %d)", TAG, screenNumber, screensCreated));
+
+        // A replaced screen closing must not shut down what the newer screen is using
+        if (screenNumber != screensCreated) { super.onDestroy(); return; }
 
         // Stop background timers
         TokenManager.stopTokenRefresher();
