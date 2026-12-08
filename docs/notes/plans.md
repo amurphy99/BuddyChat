@@ -42,11 +42,13 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 
 **Sensors first, with the wheels locked**
 
+- [ ] Open the **Telemetry** tab, under Chat History on the right (the tabs open on
+  "None", which shows nothing)
 - [ ] Distances: hold a hand about 20 cm, and then about 5 cm, in front of each sensor on
-  the base (front middle, both front corners, and the back). In the Telemetry panel's
+  the base (front middle, both front corners, and the back). In the Telemetry tab's
   distance map, note which reading changes each time, what it shows with nothing in front
   ("clear" is expected), and what it shows at 5 cm
-- [ ] Ledge sensors: note the seven dots in the Telemetry panel while Buddy stands on the
+- [ ] Ledge sensors: note the seven dots in the Telemetry tab while Buddy stands on the
   floor (seven green dots are expected)
 - [ ] If any reading says "error" or "off", note which one. The wheels will refuse to move
   toward that sensor
@@ -79,9 +81,17 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 
 **Camera and latency**
 
-- [ ] Frame rate: try 10, 15, and 20 for about a minute each. Note the numbers to the right
-  of the image (Arriving, Delay, Capture, Queue)
-- [ ] Latency bar: note the four tiles at 5 fps and again at 20 fps
+- [ ] Frame rate: with the Camera FPS buttons at the bottom of Robot Controls, try 10, 15,
+  and 20 for about a minute each. Note the numbers to the right of the image (Arriving,
+  Delay, Capture, Queue)
+- [ ] Latency bar: at 5 fps and again at 20 fps, note both numbers in each of the five
+  tiles. The large one is the average of the recent readings, and "session" is the average
+  of every reading since Video turned on (for the page's own tiles, since the page opened)
+- [ ] Input latency, the first tile: it stays "—" until a head, wheel, or FPS button is
+  pressed. Press a head button about ten times at 5 fps and again at 20 fps, and note the
+  tile each time. It should come out near half of Command total, plus Video delay, plus
+  half the time between frames (100 ms at 5 fps, 25 ms at 20), and so be lower at 20 fps.
+  Also judge by eye whether the picture starts to move about that long after a press
 - [ ] Video: when the page says "Camera off", note the time, what Buddy's button says, and
   whether it was just pressed
 - [ ] Video: if no picture arrives, copy the red line under "Waiting for the first image",
@@ -94,8 +104,8 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   should move once, and the page should never say "busy" afterwards. Note whether "left"
   turns to Buddy's left, and whether the head stays put afterwards
 - [ ] Android Studio start: start the app with Android Studio's play button, start a chat,
-  turn Video on, and press a head button. The head should move, the Telemetry numbers should
-  keep changing, and Buddy's three buttons should show their new states
+  turn Video on, and press a head button. The head should move, the numbers in the
+  Telemetry tab should keep changing, and Buddy's three buttons should show their new states
 - [ ] Backend ASR, after the Robot setup checks: turn it on, speak, check `user_utt` on the
   admin page, turn it off, and check that Buddy's own STT answers again. If it fails, copy
   Buddy's message word for word: it now says whether another recording holds the microphone
@@ -234,6 +244,10 @@ press Backend ASR.
   size, and send queue in the state (written 2026-12-07, untested on the robot)
 - [x] Sensor readings in logcat once a second while Video is on, in lines starting `Sensors`
   (written 2026-12-07, untested on the robot)
+- [x] Input latency: Buddy counts the commands it has answered and stamps the count on every
+  state and image (`commands_handled`), so the page can time a press to the first picture
+  taken after Buddy acted on it (written 2026-12-07, untested on the robot). It times the
+  first picture that could show the move, not the moment the motors visibly start
 - [ ] The Video button said "off" while images were still arriving (2026-11-30). Very likely
   the Android Studio start: the old screen's `onDestroy` removed the listeners that update
   the button labels. The Android Studio start check in the next test session confirms it
