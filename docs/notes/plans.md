@@ -52,38 +52,48 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   floor (seven green dots are expected)
 - [ ] If any reading says "error" or "off", note which one. The wheels will refuse to move
   toward that sensor
+- [ ] Beside the camera picture, under **Around Buddy**: with a hand about 50 cm in front,
+  **Front** should show its distance in cm (the closest of the five front sensors). Nearer
+  than 30 cm, the row should turn into a red box that says "blocked: closer than 30 cm".
+  Do the same behind Buddy for **Back**. Note what each shows with nothing there ("clear"
+  is expected), and whether **Ledge** says "ok"
 
 **Wheels**
 
-- [ ] With the wheels still locked, press Forward. The answer should be "Wheels are locked"
-- [ ] On Buddy, tap **Wheels** so it says "Wheels: unlocked". Press Forward once: Buddy
-  should move about 10 cm forward and stop. Press Backward once. Note the direction and
-  distance each time
+- [ ] With the wheels still locked: the pill in the Robot Controls header should say
+  **Wheels Locked**, the Wheels pad should be grayed out except for Stop, and the line
+  under the pad should say "Locked. Tap Wheels on Buddy's screen."
+- [ ] On Buddy, tap **Wheels** so it says "Wheels: unlocked". The pill should change to
+  **Wheels Unlocked**. Press Forward once: Buddy should move about 10 cm forward and stop,
+  and the line under the pad should say "Forward · started". Press Backward once. Note the
+  direction and distance each time
 - [ ] Hold a hand about 20 cm in front of Buddy and press Forward. It should refuse and
   name the sensor
-- [ ] Press Forward, and touch Buddy's head while it moves. It should stop, and its button
-  should say "Wheels: locked"
+- [ ] Press Forward, and touch Buddy's head while it moves. It should stop, its button
+  should say "Wheels: locked", and the page's pill should say **Wheels Locked**
 - [ ] Backward only after Forward has worked, and with the space in front of Buddy clear
   as well. Backward now sends a positive speed and a negative distance, which has never
   run: Buddy may refuse it, or ignore the sign and move forward, where only the back sensor
   is being checked. Keep a hand ready to touch Buddy's head. Note which way it moves, and
   if the app closes or the step times out, note the time
 - [ ] Turns, only after Forward has worked, with at least 30 cm clear all around Buddy.
-  Press ↺ Left once: Buddy should turn about 15° in place and stop. Press Right ↻ once.
+  Press Left on the Wheels pad once: Buddy should turn about 15° in place and stop. Press
+  Right once.
   Note which way Buddy turns for each button, how far, and how long it takes. The signs are
   unverified, so a button may turn it the other way, or be refused
 - [ ] Hold a hand about 20 cm behind Buddy and press a turn button. It should refuse and
   name the back sensor. Try the same in front
-- [ ] Unlock again, press Forward, then Stop right away. It should stop, and "Cut short by"
-  should name the Stop button
+- [ ] Unlock again, press Forward, then Stop right away. It should stop, and the line under
+  the Wheels pad should say "Stop · stopped"
 - [ ] Press Forward, and turn Video off on Buddy while it moves. It should stop
-- [ ] Whenever a step is refused or cut short, note the exact message
+- [ ] Whenever a step is refused or cut short, note the exact words in the line under the
+  Wheels pad (a refusal has a red dot, and a step cut short says "cut short:" and why)
 
 **Camera and latency**
 
-- [ ] Frame rate: with the Camera FPS buttons at the bottom of Robot Controls, try 10, 15,
-  and 20 for about a minute each. Note the numbers to the right of the image (Arriving,
-  Delay, Capture, Queue)
+- [ ] Frame rate: with **Camera FPS** in the Robot Controls header, try 10, 15, and 20 for
+  about a minute each. Note **FPS** and **Delay** to the right of the picture, and Arriving,
+  Capture, and Queue under **Video stream** in the Telemetry tab
 - [ ] Latency bar: at 5 fps and again at 20 fps, note both numbers in each of the five
   tiles. The large one is the average of the recent readings, and "session" is the average
   of every reading since Video turned on (for the page's own tiles, since the page opened)
@@ -100,9 +110,11 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 
 **Carried over**
 
-- [ ] Head: press up, down, left, right, and center, then down straight after up. Each
-  should move once, and the page should never say "busy" afterwards. Note whether "left"
-  turns to Buddy's left, and whether the head stays put afterwards
+- [ ] Head: press Up, Down, Left, Right, and Center on the Head pad, then Down straight
+  after Up. Each should move once, and the line under the pad should never say "Head is
+  busy" afterwards. Note whether Left turns to Buddy's left, whether the head stays put
+  afterwards, and the two angles beside **Head**, to the left of the picture, after each
+  move (the first is up and down, the second left and right; their signs are unchecked)
 - [ ] Android Studio start: start the app with Android Studio's play button, start a chat,
   turn Video on, and press a head button. The head should move, the numbers in the
   Telemetry tab should keep changing, and Buddy's three buttons should show their new states
