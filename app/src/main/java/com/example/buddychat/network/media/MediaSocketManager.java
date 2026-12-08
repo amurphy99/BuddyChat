@@ -207,7 +207,9 @@ public final class MediaSocketManager {
         }
 
         // Note each accepted command but the heartbeat, then answer with the state it left
+        // (the count goes up first, so only images grabbed from here on carry this command's number)
         if ((error == null) && !name.equals("get_media_state")) Log.i(TAG, String.format("%s Command accepted: %s %s", TAG, name, data.opt("data")));
+        stats.commandHandled();
         socket.send(MediaFrames.ack(id, name, error, stateReport()));
     }
 
@@ -305,7 +307,7 @@ public final class MediaSocketManager {
         final long tookMs = SystemClock.elapsedRealtime() - startMs;
 
         // 2) Send it, and count it for the state report
-        if (!socket.send(MediaFrames.image(sessionId, stats.nextSeq(), capturedMs, frame))) { dropFrame("the media socket is closing"); return; }
+        if (!socket.send(MediaFrames.image(sessionId, stats.nextSeq(), capturedMs, stats.commandsHandled(), frame))) { dropFrame("the media socket is closing"); return; }
         stats.sent(frame, tookMs);
     }
 
@@ -319,6 +321,7 @@ public final class MediaSocketManager {
         return MediaFrames.object(
             "media_session_id", sessionId,
             "robot_time_ms",    System.currentTimeMillis(),
+            "commands_handled", stats.commandsHandled(),
             "video",            stats.report(requestedFps, 1_000.0 / tickMs, socket.queueSize()),
             "head", MediaFrames.object(
                 "available", !HeadMotors.emergencyStopped,

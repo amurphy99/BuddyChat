@@ -157,6 +157,7 @@ backend resets the 3-second heartbeat timer.
     "state": {
       "media_session_id": "<id>",
       "robot_time_ms": 1796655600500,
+      "commands_handled": 212,
       "video":  {"requested_fps": 5.0, "effective_fps": 5.0, "measured_fps": 4.6, "capture_ms": 41.5, "frame_kb": 37.2, "queue_bytes": 0, "width": 640, "height": 480, "frames_sent": 230, "frames_dropped": 4},
       "head":   {"available": true, "busy": false, "pitch_deg": 0.0, "yaw_deg": 15.0},
       "wheels": {"unlocked": false, "moving": false, "last_stop": null},
@@ -168,6 +169,11 @@ backend resets the 3-second heartbeat timer.
 
 - `robot_time_ms` is Buddy's clock (`System.currentTimeMillis`) when it built the ack. The
   backend compares it with its own clock to work out how old an image is.
+- `commands_handled` counts the backend commands Buddy has answered in this media session,
+  heartbeats and this command included. Every image carries the same count as of its
+  capture (2.6), so the first image whose count has reached an ack's is the first one
+  grabbed after that command. The admin page times its commands that way (its input
+  latency).
 - `requested_fps` is the rate last asked for, and `effective_fps` the rate of the tick that
   gives it (whole milliseconds, so 15 becomes 14.93).
 - `measured_fps`, `capture_ms` (time to grab and encode one frame), and `frame_kb` (JPEG
@@ -272,12 +278,14 @@ length of the JSON header, the UTF-8 JSON header, then the JPEG bytes. The backe
 it byte-for-byte to admin viewers without parsing it.
 
 ```json
-{"media_session_id": "<id>", "seq": 57, "captured_ms": 1796655600350, "encoding": "jpeg", "width": 640, "height": 480, "rotation_deg": null, "mirrored": null}
+{"media_session_id": "<id>", "seq": 57, "captured_ms": 1796655600350, "commands_handled": 212, "encoding": "jpeg", "width": 640, "height": 480, "rotation_deg": null, "mirrored": null}
 ```
 
 The SDK frame (1024×768) is scaled to 640 wide, keeping its shape, at JPEG quality 70.
 `seq` counts every frame captured, including ones the socket refused. `captured_ms` is
 Buddy's clock (`System.currentTimeMillis`) just before the camera call.
+`commands_handled` is the state's count (2.3) at that same moment. Commands and captures
+take turns on one thread, so a command is never answered partway through a capture.
 
 ### 2.7 Stopping
 
@@ -296,8 +304,9 @@ page opens, the page's command list, and the link timing the backend measures fr
 heartbeat and from `robot_time_ms`. The admin page is the **Robot view**
 (`frontend/src/pages/admin/robot_view/`).
 
-- `robot_time_ms`, `captured_ms`, `wheels`, and the `video` fields `capture_ms`, `frame_kb`,
-  and `queue_bytes` were added on 2026-12-07. The backend and the page treat them as
-  optional, so an older build of this app still streams and takes head moves.
+- `robot_time_ms`, `captured_ms`, `commands_handled`, `wheels`, and the `video` fields
+  `capture_ms`, `frame_kb`, and `queue_bytes` were added on 2026-12-07. The backend and the
+  page treat them as optional, so an older build of this app still streams and takes head
+  moves.
 - Buddy does not implement the backend's earlier ideas `set_head_pose` and `stop_head`, and
   sends no `media_status`, `media_stop`, or `command_result`.

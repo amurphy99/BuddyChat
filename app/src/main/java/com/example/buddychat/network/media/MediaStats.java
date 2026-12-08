@@ -8,6 +8,10 @@ WINDOW_MS, so each state report shows what the stream is doing now: a capture
 time longer than the tick means the camera is the limit, and a growing send
 queue (reported by the caller) means the network is.
 
+It also counts the backend commands answered so far. Every state report and
+every image carries that count, so the admin page can tell the first image
+taken after a command from the ones taken before it.
+
 */
 package com.example.buddychat.network.media;
 
@@ -30,12 +34,13 @@ final class MediaStats {
     private static final long WINDOW_MS = 1_000L;
 
     // Whole-session counters
-    private long              frameSeq;       // Frames captured, as numbered in the image header
-    private long              framesSent;     // Frames handed to the socket
-    private long              framesDropped;  // Frames skipped (camera error or backed-up socket)
-    @Nullable private Integer width;          // Null until the first frame
+    private long              frameSeq;         // Frames captured, as numbered in the image header
+    private long              framesSent;       // Frames handed to the socket
+    private long              framesDropped;    // Frames skipped (camera error or backed-up socket)
+    private long              commandsHandled;  // Backend commands answered, heartbeats included
+    @Nullable private Integer width;            // Null until the first frame
     @Nullable private Integer height;
-    @Nullable private String  lastError;      // Most recent reason a frame was skipped
+    @Nullable private String  lastError;        // Most recent reason a frame was skipped
 
     // The window being measured
     private long windowStartMs = SystemClock.elapsedRealtime();
@@ -66,6 +71,10 @@ final class MediaStats {
         windowCaptureMs += tookMs;
         windowBytes     += frame.jpeg.length;
     }
+
+    // Count one answered backend command, and report how many have been answered
+    void commandHandled () { commandsHandled++;      }
+    long commandsHandled() { return commandsHandled; }
 
     // Count one skipped frame; true when its reason is new, so the caller logs each reason once
     boolean dropped(String reason) {

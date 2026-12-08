@@ -78,16 +78,18 @@ final class MediaFrames {
 
     // One camera frame: "BMV1", the header's byte length (big-endian), the JSON header, then the JPEG
     static ByteString image(
-        String             sessionId,   // Media session the frame belongs to
-        long               seq,         // Frame number within that session
-        long               capturedMs,  // When the frame was grabbed (System.currentTimeMillis clock)
-        CameraFrames.Frame frame        // The JPEG and the size it was encoded at
+        String             sessionId,        // Media session the frame belongs to
+        long               seq,              // Frame number within that session
+        long               capturedMs,       // When the frame was grabbed (System.currentTimeMillis clock)
+        long               commandsHandled,  // Backend commands answered before it was grabbed
+        CameraFrames.Frame frame             // The JPEG and the size it was encoded at
     ) {
         // 1) JSON header (orientation is unknown, so it is null)
         final byte[] header = object(
             "media_session_id", sessionId,
             "seq",              seq,
             "captured_ms",      capturedMs,
+            "commands_handled", commandsHandled,
             "encoding",         "jpeg",
             "width",            frame.width,
             "height",           frame.height,
