@@ -1,13 +1,14 @@
-/* Move Buddy one short, slow step forward or backward, behind a lock and safety checks.
+/* Move Buddy one short, slow step, straight or turning, behind a lock and safety checks.
 --------------------------------------------------------------------------------
 `com.example.buddychat.utils.motors.WheelMotors`
 
 The backend's move_wheels command asks for one step
-(`docs/communication-protocol/buddy-media-protocol.md`): STEP_DISTANCE_M at
-STEP_SPEED_MPS with the SDK's lowest acceleration, after which the wheels are
-disabled again. A step runs only while the wheels are unlocked, which the person
-beside Buddy does on its screen. WheelSafety checks the body sensors before the
-step and on every reading during it.
+(`docs/communication-protocol/buddy-media-protocol.md`): STEP_DISTANCE_M forward
+or backward at STEP_SPEED_MPS, or TURN_ANGLE_DEG to the left or right at
+TURN_SPEED_DEG_PER_SEC, with the SDK's lowest acceleration, after which the
+wheels are disabled again. A step runs only while the wheels are unlocked, which
+the person beside Buddy does on its screen. WheelSafety checks the body sensors
+before the step and on every reading during it.
 
 A running step is stopped with the SDK's emergency stop by whichever thread
 notices the reason: a blocking or silent sensor, a touch on Buddy, stop_wheels,
@@ -20,7 +21,9 @@ NOTE: No wheel step has run on the robot yet. The low-acceleration moveBuddy
       (2.4, p. 36), but the robot refused a negative head speed on 2026-12-07.
       A step therefore keeps its speed positive, and Backward sends a negative
       distance, as goStraightNoPrecision takes one (p. 37). Buddy may refuse
-      that, or ignore the sign and move forward.
+      that, or ignore the sign and move forward. A turn does the same with its
+      angle: positive for left (counter-clockwise seen from above), negative for
+      right. Which way Buddy turns for each sign is unchecked too.
 
 */
 package com.example.buddychat.utils.motors;
@@ -51,18 +54,22 @@ public final class WheelMotors {
     private static final String TAG = "[DPU_WheelMotors]";
     private WheelMotors() {}  // Static-only class
 
-    // One step (BuddySDK guide 2.4, p. 36: this moveBuddy form takes up to 0.56 m/s)
+    // One straight step (BuddySDK guide 2.4, p. 36: this moveBuddy form takes up to 0.56 m/s)
     private static final float STEP_SPEED_MPS  = 0.10f;  // Linear speed of a step
     private static final float STEP_DISTANCE_M = 0.10f;  // Distance one command moves Buddy
 
-    // Step timing (a step takes about one second)
+    // One turn in place (BuddySDK guide 2.4, p. 35: rotateBuddy takes 30 to 100 degrees per second)
+    private static final float TURN_SPEED_DEG_PER_SEC = 30f;  // The slowest turn the SDK takes
+    private static final float TURN_ANGLE_DEG         = 15f;  // Angle one command turns Buddy
+
+    // Step timing (a step should take between one and two seconds)
     private static final long COOLDOWN_MS       = 1_000L;  // Wait after a step ends before the next may start
     private static final long MOVE_TIMEOUT_MS   = 4_000L;  // Stop a step the SDK has not reported finished by then
     private static final long SENSOR_MAX_AGE_MS =   300L;  // Oldest body reading a step may rely on (they arrive about every 100 ms)
     private static final long WATCH_INTERVAL_MS =   100L;  // How often a running step's deadline and sensor feed are checked
 
-    // Directions the backend can request over the media socket
-    public enum Direction { FORWARD, BACKWARD }
+    // Steps the backend can request over the media socket (a turn is in place)
+    public enum Direction { FORWARD, BACKWARD, TURN_LEFT, TURN_RIGHT }
 
     // Lock and step state (read from several threads; a step starts and ends under the class lock)
     private static volatile boolean          unlocked;                        // Set on Buddy's screen; cleared by every shutdown
@@ -132,7 +139,9 @@ public final class WheelMotors {
         lastStop   = null;
         deadlineMs = now + MOVE_TIMEOUT_MS;
         moving     = true;
-        Log.i(TAG, String.format(Locale.ROOT, "%s %s step starting (%.2f m at %.2f m/s)", TAG, wanted, STEP_DISTANCE_M, STEP_SPEED_MPS));
+        final boolean turn = (wanted == Direction.TURN_LEFT) || (wanted == Direction.TURN_RIGHT);
+        if (turn) { Log.i(TAG, String.format(Locale.ROOT, "%s %s step starting (%.0f degrees at %.0f degrees/s)", TAG, wanted, TURN_ANGLE_DEG,  TURN_SPEED_DEG_PER_SEC)); }
+        else      { Log.i(TAG, String.format(Locale.ROOT, "%s %s step starting (%.2f m at %.2f m/s)",             TAG, wanted, STEP_DISTANCE_M, STEP_SPEED_MPS        )); }
 
         // 3) Enable the wheels and move, and watch the step until it ends
         HeadMotors.motor.post(() -> enableThenMove(id, wanted));
@@ -165,21 +174,30 @@ public final class WheelMotors {
     private static synchronized void startMove(int id, Direction wanted) {
         /*
         The SDK answers "OK" when the move starts, "WHEEL_MOVE_FINISHED" when Buddy has
-        covered the distance, and "NOK" when it refuses.
+        covered the distance or the angle, and "NOK" when it refuses.
         */
         // The wheels must not start after a stop (its disable may have run before this step's enable)
         if ((id != moveId) || !moving) { disableWheels(); return; }
 
-        // Straight (no angular speed), at the lowest acceleration the SDK names
-        // NOTE: unverified; the speed stays positive, a negative distance asks for backward (header)
-        final float distanceM = (wanted == Direction.FORWARD) ? STEP_DISTANCE_M : -STEP_DISTANCE_M;
-        BuddySDK.USB.moveBuddy(STEP_SPEED_MPS, 0f, distanceM, ModuleUSB.BuddyAccelerations.LOW, new IUsbCommadRsp.Stub() {
+        // End the step when the SDK reports the move finished or refused
+        final IUsbCommadRsp answer = new IUsbCommadRsp.Stub() {
             @Override public void onSuccess(String result) {
                 if      (result.equals("WHEEL_MOVE_FINISHED")) { endMove(id, null                          ); }
                 else if (result.equals("NOK"                )) { endMove(id, "Buddy refused the wheel move"); }
             }
             @Override public void onFailed(String error) { endMove(id, "The wheel move failed (" + error + ")"); }
-        });
+        };
+
+        // Straight (no angular speed) or in place, at the lowest acceleration the SDK names
+        // NOTE: unverified; the speed stays positive and the distance's or angle's sign picks the way
+        final ModuleUSB.BuddyAccelerations gentle = ModuleUSB.BuddyAccelerations.LOW;
+        switch (wanted) {
+            case FORWARD    : BuddySDK.USB.moveBuddy  (STEP_SPEED_MPS, 0f,  STEP_DISTANCE_M,    gentle, answer); break;
+            case BACKWARD   : BuddySDK.USB.moveBuddy  (STEP_SPEED_MPS, 0f, -STEP_DISTANCE_M,    gentle, answer); break;
+            case TURN_LEFT  : BuddySDK.USB.rotateBuddy(TURN_SPEED_DEG_PER_SEC,  TURN_ANGLE_DEG, gentle, answer); break;
+            case TURN_RIGHT : BuddySDK.USB.rotateBuddy(TURN_SPEED_DEG_PER_SEC, -TURN_ANGLE_DEG, gentle, answer); break;
+            default         : throw new IllegalStateException("Unhandled wheel step: " + wanted);
+        }
     }
 
     // End the step when the SDK reports it finished or failed (failure is null after a finished step)

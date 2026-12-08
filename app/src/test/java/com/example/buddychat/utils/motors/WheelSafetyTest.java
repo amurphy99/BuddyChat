@@ -4,7 +4,7 @@
 
 Runs on the JVM: the rules read plain fields of the SDK's reading class, and
 neither call the SDK nor log. A new reading has every distance at 0 (no object
-seen) and every flag off, which is a clear path in both directions.
+seen) and every flag off, which is a clear path for every step.
 
 */
 package com.example.buddychat.utils.motors;
@@ -19,7 +19,7 @@ import com.bfr.buddy.usb.shared.BodySensorData;
 // ================================================================================
 // Wheel Safety Test
 // ================================================================================
-// What blocks a step in each direction, and what does not
+// What blocks a straight step or a turn in place, and what does not
 public class WheelSafetyTest {
     // --------------------------------------------------------------------------------
     // Clear Paths
@@ -106,5 +106,44 @@ public class WheelSafetyTest {
         error.tof5Error = true;
         Assert.assertEquals("Ledge sensor 5 reports an error", WheelSafety.blocked(WheelMotors.Direction.FORWARD,  error));
         Assert.assertEquals("Ledge sensor 5 reports an error", WheelSafety.blocked(WheelMotors.Direction.BACKWARD, error));
+    }
+
+
+    // --------------------------------------------------------------------------------
+    // Turns in Place
+    // --------------------------------------------------------------------------------
+    // Sensors that see nothing allow a turn either way
+    @Test public void clearReadingAllowsATurn() {
+        final BodySensorData body = new BodySensorData();
+        Assert.assertNull(WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT,  body));
+        Assert.assertNull(WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, body));
+    }
+
+    // A close object in front or behind blocks a turn either way
+    @Test public void closeObjectInFrontOrBehindBlocksATurn() {
+        final BodySensorData front = new BodySensorData();
+        front.distanceUSFL = 200;
+        Assert.assertEquals("Left US sees an object at 200 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT,  front));
+        Assert.assertEquals("Left US sees an object at 200 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, front));
+
+        final BodySensorData behind = new BodySensorData();
+        behind.distance1ObjBack = 120;
+        Assert.assertEquals("Back ToF sees an object at 120 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT,  behind));
+        Assert.assertEquals("Back ToF sees an object at 120 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, behind));
+    }
+
+    // A sensor that cannot be trusted, front or back, blocks a turn, and so does a ledge
+    @Test public void untrustedSensorOrLedgeBlocksATurn() {
+        final BodySensorData backError = new BodySensorData();
+        backError.backTofError = true;
+        Assert.assertEquals("Back ToF reports an error", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT, backError));
+
+        final BodySensorData frontOff = new BodySensorData();
+        frontOff.distance1ObjCenter = 65_535;
+        Assert.assertEquals("Center ToF is switched off", WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, frontOff));
+
+        final BodySensorData ledge = new BodySensorData();
+        ledge.tof2Alarm = true;
+        Assert.assertEquals("Ledge sensor 2 raised its alarm", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT, ledge));
     }
 }

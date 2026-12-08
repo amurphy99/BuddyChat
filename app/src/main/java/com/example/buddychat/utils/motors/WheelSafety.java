@@ -5,7 +5,9 @@
 The rules WheelMotors applies before a step and on every reading during one. A
 step is blocked by a ledge sensor's alarm or error, and by a distance sensor
 facing the travel direction that reports an error, is switched off, or sees an
-object closer than STOP_DISTANCE_MM. Nothing here calls the SDK or logs.
+object closer than STOP_DISTANCE_MM. A turn in place swings the whole base, so
+it is checked against every distance sensor, front and back. Nothing here calls
+the SDK or logs.
 
 A distance of 0 means the sensor sees no object; 65535 (ToF) or -1 (ultrasound)
 means it is disabled (BuddySDK guide 2.4, pp. 43-44). Sensor names in the reasons
@@ -33,7 +35,7 @@ import com.bfr.buddy.usb.shared.BodySensorData;
 final class WheelSafety {
     private WheelSafety() {}  // Static-only class
 
-    // Closest an object may be in the travel direction
+    // Closest an object may be to a sensor the step is checked against
     private static final int STOP_DISTANCE_MM = 300;
 
     // Distance a ToF sensor reports while it is disabled (an ultrasound sensor reports -1)
@@ -43,16 +45,26 @@ final class WheelSafety {
     // --------------------------------------------------------------------------------
     // Rules
     // --------------------------------------------------------------------------------
-    // Why a step in this direction may not start or continue (null when nothing blocks it)
+    // Why this step may not start or continue (null when nothing blocks it)
     @Nullable static String blocked(WheelMotors.Direction direction, BodySensorData body) {
-        // 1) A ledge under any part of the base blocks both directions
+        // 1) A ledge under any part of the base blocks every step
         final String ledge = ledgeBlock(body);
         if (ledge != null) return ledge;
 
-        // 2) Backward has one sensor
-        if (direction == WheelMotors.Direction.BACKWARD) return sensorBlock("Back ToF", body.backTofError, body.distance1ObjBack);
+        // 2) A straight step needs the sensors it faces; a turn swings the base, so it needs them all
+        final String front = frontBlock(body);
+        final String back  = sensorBlock("Back ToF", body.backTofError, body.distance1ObjBack);
+        switch (direction) {
+            case FORWARD    : return front;
+            case BACKWARD   : return back;
+            case TURN_LEFT  :
+            case TURN_RIGHT : return (front != null) ? front : back;
+            default         : throw new IllegalStateException("Unhandled wheel step: " + direction);
+        }
+    }
 
-        // 3) Forward has three ToF sensors and two ultrasound sensors
+    // What the three front ToF sensors and two ultrasound sensors say (null when the front is clear)
+    @Nullable private static String frontBlock(BodySensorData body) {
         final String[] front = {
             sensorBlock("Center ToF", body.centerTofError, body.distance1ObjCenter),
             sensorBlock("Left ToF",   body.leftTofError,   body.distance1ObjLeft  ),

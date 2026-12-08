@@ -109,7 +109,7 @@ Not exact -- some systems offload functionality to other helpers.
 * **`BuddyTTS`**: Handles Text-to-Speech, with Buddy's mouth animation, and runs a callback when the speech ends. It does not pause STT.
 * **`BehaviorTasks`**: Manages physical animations (like "Wake Up" and "Sleep").
 * **`HeadMotors`**: Nods, shakes, and the five fixed head looks the backend can ask for. It owns the motor thread that every motor command goes through.
-* **`WheelMotors`**: Moves Buddy one short, slow step forward or backward when the backend asks, and stops a step from any thread. The wheels stay locked until someone unlocks them on Buddy's screen. **`WheelSafety`** holds the rules that refuse or stop a step: a ledge sensor's alarm, or a distance sensor that is in error, switched off, or sees something too close.
+* **`WheelMotors`**: Moves Buddy one short, slow step when the backend asks (10 cm forward or backward, or a 15° turn in place), and stops a step from any thread. The wheels stay locked until someone unlocks them on Buddy's screen. **`WheelSafety`** holds the rules that refuse or stop a step: a ledge sensor's alarm, or a distance sensor that is in error, switched off, or sees something too close.
 
 ### 🎛 Optional Buttons (off by default, usable once a chat is running)
 * **Backend ASR** (bottom right) -> **`BackendSTT`**: Stops Buddy's own STT and streams the microphone to the backend on the chat socket instead. Pressing it again switches back. The first press asks for Android's microphone permission.

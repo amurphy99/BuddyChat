@@ -144,7 +144,7 @@ backend resets the 3-second heartbeat timer.
 |---|---|---|
 | `get_media_state` | `null` | `ok: true` |
 | `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, or `"Unknown direction: <x>"` |
-| `move_wheels` | `{"direction": "forward" \| "backward"}` | `ok: true` when the step started; `ok: false` with one of the refusals in 2.4, or `"Unknown direction: <x>"` |
+| `move_wheels` | `{"direction": "forward" \| "backward" \| "turn_left" \| "turn_right"}` | `ok: true` when the step started; `ok: false` with one of the refusals in 2.4, or `"Unknown direction: <x>"` |
 | `stop_wheels` | `null` | `ok: true` (the wheels are stopped as the frame arrives, before this ack) |
 | `set_video_config` | `{"fps": 10}` | `ok: true`; `ok: false` with `"Unsupported fps: <x>"` outside 1 to 20 |
 | anything else | | `ok: false`, `"Unknown command: <name>"` |
@@ -192,11 +192,18 @@ finish.
 Code: `utils/motors/WheelMotors.java` and `WheelSafety.java`. Nothing here has run on the
 robot yet.
 
-One `move_wheels` is one step: 10 cm at 0.10 m/s with the SDK's lowest acceleration
-(`BuddyAccelerations.LOW`), after which the wheels are disabled again. The speed sent to the
-SDK is positive in both directions, and `backward` sends a negative distance; that form is
-unverified, and Buddy may refuse it or move forward. Buddy does every safety check itself;
-the backend only relays the command.
+One `move_wheels` is one step, after which the wheels are disabled again:
+
+| `direction` | Step |
+|---|---|
+| `forward`, `backward` | 10 cm in a straight line, at 0.10 m/s |
+| `turn_left`, `turn_right` | 15° in place, at no more than 30°/s (the slowest turn the SDK takes) |
+
+Every step uses the SDK's lowest acceleration (`BuddyAccelerations.LOW`). The speed sent to
+the SDK is always positive: `backward` sends a negative distance, and a turn sends a positive
+angle for left (counter-clockwise seen from above) and a negative one for right. Those signs
+are unverified, and Buddy may refuse one, or move or turn the other way. Buddy does every
+safety check itself; the backend only relays the command.
 
 **The lock.** The wheels start locked in every chat. Only the **Wheels** button on Buddy's
 screen unlocks them, and only while a chat is running. The chat ending, the app screen
@@ -211,11 +218,12 @@ closing, the button, and a touch on Buddy during a step all lock them again.
 | Less than 1 s since the last step ended | `Wait a moment between wheel moves` |
 | No body sensor reading in the last 300 ms | `Body sensors are not reporting` |
 | A ledge sensor (`tof1` to `tof7`) is in alarm or error | `Ledge sensor <n> raised its alarm`, `Ledge sensor <n> reports an error` |
-| A sensor facing the travel direction is in error or switched off | `<sensor> reports an error`, `<sensor> is switched off` |
+| A sensor the step is checked against is in error or switched off | `<sensor> reports an error`, `<sensor> is switched off` |
 | That sensor sees an object nearer than 300 mm | `<sensor> sees an object at <mm> mm` |
 
 Forward is checked against the three front ToF sensors and the two ultrasound sensors
 (`Center ToF`, `Left ToF`, `Right ToF`, `Left US`, `Right US`); backward against `Back ToF`.
+A turn swings the whole base, so it is checked against all six.
 A distance of 0 means the sensor sees nothing; 65535 or a negative value means it is
 switched off (BuddySDK guide 2.4, pp. 43-44).
 

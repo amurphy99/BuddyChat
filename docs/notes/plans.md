@@ -66,6 +66,12 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   run: Buddy may refuse it, or ignore the sign and move forward, where only the back sensor
   is being checked. Keep a hand ready to touch Buddy's head. Note which way it moves, and
   if the app closes or the step times out, note the time
+- [ ] Turns, only after Forward has worked, with at least 30 cm clear all around Buddy.
+  Press ↺ Left once: Buddy should turn about 15° in place and stop. Press Right ↻ once.
+  Note which way Buddy turns for each button, how far, and how long it takes. The signs are
+  unverified, so a button may turn it the other way, or be refused
+- [ ] Hold a hand about 20 cm behind Buddy and press a turn button. It should refuse and
+  name the back sensor. Try the same in front
 - [ ] Unlock again, press Forward, then Stop right away. It should stop, and "Cut short by"
   should name the Stop button
 - [ ] Press Forward, and turn Video off on Buddy while it moves. It should stop
@@ -267,8 +273,21 @@ press Backend ASR.
   refuse that, or ignore the sign and move forward (written 2026-12-07, never run)
 - [ ] What a distance sensor reads for something closer than it can measure (if it reads 0,
   the checks see a clear path)
-- [ ] Turning, holding a button to drive, and a way to move when a sensor is broken (not
-  built; decided 2026-12-07 to start with steps only and no override)
+- [x] Turns in place, 15° per command at no more than 30°/s, behind the same lock, checked
+  against every distance sensor, front and back (`WheelMotors`, `WheelSafety`; written
+  2026-12-07, never run on the robot)
+- [ ] Which way Buddy turns. A turn sends a positive speed and a signed angle: positive for
+  left (counter-clockwise seen from above), negative for right. The guide gives the
+  direction to the speed's sign instead (p. 35), and its two rotation calls disagree about
+  which sign is clockwise, so either button may turn the other way or be refused
+- [ ] Whether 15° at the lowest acceleration finishes in good time. The one turn in the
+  older logs, a full circle at 30°/s on 2025-09-25, took 13.1 s
+- [ ] Whether a turn should need the back sensor. As built, anything within 30 cm of any
+  distance sensor refuses a turn
+- [ ] No sensor looks sideways, so a turn cannot see something right beside Buddy. Keep
+  both sides clear when turning
+- [ ] Holding a button to drive, and a way to move when a sensor is broken (not built;
+  decided 2026-12-07 to start with steps only and no override)
 
 ## Chat
 
