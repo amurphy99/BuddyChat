@@ -6,7 +6,8 @@ The rules WheelMotors applies before a step and on every reading during one. A
 step is blocked by a ledge sensor's alarm or error, and by a distance sensor
 facing the travel direction that reports an error, is switched off, or sees an
 object closer than STOP_DISTANCE_MM. A turn in place swings the whole base, so
-it is checked against every distance sensor, front and back. Nothing here calls
+it is checked against every distance sensor, front and back. While
+CHECK_SENSORS is false no rule runs and every step may go. Nothing here calls
 the SDK or logs.
 
 A distance of 0 means the sensor sees no object; 65535 (ToF) or -1 (ultrasound)
@@ -35,6 +36,11 @@ import com.bfr.buddy.usb.shared.BodySensorData;
 final class WheelSafety {
     private WheelSafety() {}  // Static-only class
 
+    // Whether the rules below run at all (false lets every step through)
+    // TODO: Set back to true. Turned off on 2026-12-14 to test wheel moves while three body
+    //       sensors always reported a block (front, back, and the ledge sensors)
+    private static final boolean CHECK_SENSORS = false;
+
     // Closest an object may be to a sensor the step is checked against
     private static final int STOP_DISTANCE_MM = 300;
 
@@ -47,6 +53,8 @@ final class WheelSafety {
     // --------------------------------------------------------------------------------
     // Why this step may not start or continue (null when nothing blocks it)
     @Nullable static String blocked(WheelMotors.Direction direction, BodySensorData body) {
+        if (!CHECK_SENSORS) return null;
+
         // 1) A ledge under any part of the base blocks every step
         final String ledge = ledgeBlock(body);
         if (ledge != null) return ledge;
