@@ -61,17 +61,23 @@ Using `"waitForEndOfPriority": "WAKE_UP"` is what should let the app record from
 
 
 ### **Location**
-On Buddy, the file must be in `/sdcard/Configs/Users/Default/Companion/Domain/`. Its name can be anything ending in `.json`.
+On Buddy, the file must be in `/sdcard/Configs/Users/Default/Companion/Domains/`, beside Blue Frog's own domain files such as `telebuddy.json`. Its name can be anything ending in `.json`. The user guide says `Domain/` (no *s*), and a file there is never read: ours sat there from 2026-12-07 to 2026-12-14 with no effect.
 
 When connected to the robot, to push this file we use these commands inside of the `platform-tools` directory:
 
 ```bash
-./adb shell mkdir -p /sdcard/Configs/Users/Default/Companion/Domain
-./adb push "<path/to/file>/buddychat_v2.json" /sdcard/Configs/Users/Default/Companion/Domain/buddychat_v2.json
-./adb shell ls /sdcard/Configs/Users/Default/Companion/Domain
+./adb push "<path/to/file>/buddychat_v2.json" /sdcard/Configs/Users/Default/Companion/Domains/buddychat_v2.json
+./adb shell ls /sdcard/Configs/Users/Default/Companion/Domains
 ```
 
-The first command creates the folders if they don't exist yet. The last one lists the domain files on the robot.
+The second command lists the domain files on the robot. Then restart Buddy from its menu, and as soon as its home screen is back, check that Companion read our file. One of the lines must end in `buddychat_v2.json`:
+
+```bash
+./adb connect <robot-ip>:5555
+./adb shell "logcat -d | grep 'Add domain from sdcard'"
+```
+
+If it prints nothing, the start-up lines have already left Buddy's log: restart again and run it sooner. To find a file on the robot, search from `/sdcard/` with the trailing slash, since `/sdcard` is a link: `./adb shell "find /sdcard/ -name telebuddy.json"`.
 
 
 > *More info on pages 26-30 of the [user guide](../user-guide/User_guide_2.4.pdf), and in our markdown copy: [7. Integrate Your App with Companion](../user-guide/sections/07-companion-integration.md), which explains every key and when to change it.*
