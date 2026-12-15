@@ -220,9 +220,9 @@ public final class MediaSocketManager {
         try                                { look = HeadMotors.Look.valueOf(direction.toUpperCase(Locale.ROOT)); }
         catch (IllegalArgumentException e) { return refuse("Unknown direction: " + direction);               }
 
-        // Start the look, or say why not (stopped since the app screen closed, or busy)
-        if (HeadMotors.look(look)) return null;
-        return HeadMotors.emergencyStopped ? "Head motors are stopped (the app screen closed)" : "Head is busy";
+        // Start the look, or say why not (busy, stopped since the app screen closed, or at a limit)
+        final String refusal = HeadMotors.look(look);
+        return (refusal == null) ? null : refuse(refusal);
     }
 
     // Start one wheel step from a move_wheels body; null when it started, otherwise why it did not

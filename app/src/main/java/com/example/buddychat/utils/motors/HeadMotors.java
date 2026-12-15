@@ -6,6 +6,8 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import java.util.Locale;
+
 // Buddy SDK
 import com.bfr.buddy.usb.shared.IUsbCommadRsp;
 import com.bfr.buddysdk.BuddySDK;
@@ -13,8 +15,8 @@ import com.bfr.buddysdk.BuddySDK;
 // =======================================================================
 // Unified head motor control: YES (pitch) and NO (yaw)
 // =======================================================================
-// YES motor => angles: (-45, 45),  speed: up to 49.2, always positive (see issueMove)
-//  NO motor => angles: ()
+// YES motor => angles: (-35, 45),  speed: up to 49.2, always positive (see issueMove)
+//  NO motor => angles: (-90, 90),  speed: up to 140
 public final class HeadMotors {
     private static final String TAG = "[DPU_HeadMotors]";
     private static final String RES  = "RESET";
@@ -37,9 +39,11 @@ public final class HeadMotors {
     private static final float NO_LEFT     =  -10f;
     private static final float NO_RIGHT    =  +10f;
 
-    // Look-command angles (guide limits: pitch -35 to 45, yaw -90 to 90; BuddySDK guide 2.4, pp. 33-34)
-    private static final float LOOK_PITCH_DEG = 15f;  // Up is positive
-    private static final float LOOK_YAW_DEG   = 30f;  // Right is positive
+    // Look-command steps, kept within the guide's limits (BuddySDK guide 2.4, pp. 33-34)
+    private static final float LOOK_STEP_DEG  =  15f;  // One press of a look button
+    private static final float PITCH_UP_DEG   =  45f;  // Highest pitch (up is positive)
+    private static final float PITCH_DOWN_DEG = -35f;  // Lowest pitch
+    private static final float YAW_SIDE_DEG   =  90f;  // Furthest yaw each way (right is positive)
 
     // -----------------------------------------------------------------------
     // Motor Thread (serialize all commands; WheelMotors posts its commands here too)
@@ -143,16 +147,42 @@ public final class HeadMotors {
     // Directions the backend can request over the media socket
     public enum Look { UP, DOWN, LEFT, RIGHT, CENTER }
 
-    // Turn the head one way, or straighten it (pitch, then yaw); false if a move is running
-    public static boolean look(Look direction) {
+    // Turn the head one step, or straighten it (pitch, then yaw); null once it starts, else why not
+    @Nullable public static String look(Look direction) {
+        /*
+        A step goes from the nearest step position, so the head stays on a 15° grid
+        even when an earlier move stopped a degree short.
+        NOTE: Which way positive yaw turns has not been checked on the robot.
+        */
+        // 1) One head move at a time, and none once the app screen has closed
+        if (running || emergencyStopped) return lookRefusal();
+
+        // 2) The motor and the way it steps (center straightens both instead)
+        final Ops ops;
+        final int way;  // +1 for up or right, -1 for down or left
         switch (direction) {
-            case UP     : return lookAt(YES_OPS,  LOOK_PITCH_DEG, null);
-            case DOWN   : return lookAt(YES_OPS, -LOOK_PITCH_DEG, null);
-            case LEFT   : return lookAt( NO_OPS, -LOOK_YAW_DEG,   null);
-            case RIGHT  : return lookAt( NO_OPS,  LOOK_YAW_DEG,   null);
-            case CENTER : return lookAt(YES_OPS,  HOME,           () -> lookAt(NO_OPS, HOME, null));
+            case UP     : ops = YES_OPS; way = +1; break;
+            case DOWN   : ops = YES_OPS; way = -1; break;
+            case LEFT   : ops =  NO_OPS; way = -1; break;
+            case RIGHT  : ops =  NO_OPS; way = +1; break;
+            case CENTER : return lookAt(YES_OPS, HOME, () -> lookAt(NO_OPS, HOME, null)) ? null : lookRefusal();
             default     : throw new IllegalStateException("Unhandled look direction: " + direction);
         }
+
+        // 3) Never step past the motor's limit
+        final float   target  = (Math.round(ops.position.call() / LOOK_STEP_DEG) + way) * LOOK_STEP_DEG;
+        final boolean isPitch = (ops == YES_OPS);
+        final float   lowest  = isPitch ? PITCH_DOWN_DEG : -YAW_SIDE_DEG;
+        final float   highest = isPitch ? PITCH_UP_DEG   :  YAW_SIDE_DEG;
+        if ((target < lowest) || (target > highest)) return String.format(Locale.ROOT, "Head is already as far %s as it goes", direction.name().toLowerCase(Locale.ROOT));
+
+        // 4) Start the step
+        return lookAt(ops, target, null) ? null : lookRefusal();
+    }
+
+    // Why a look cannot start while a move runs or after the emergency stop
+    private static String lookRefusal() {
+        return emergencyStopped ? "Head motors are stopped (the app screen closed)" : "Head is busy";
     }
 
     // Enable one motor and move it to an angle (onDone runs when that move ends)

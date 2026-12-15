@@ -6,10 +6,13 @@ which is git-ignored, so those links work only in a local checkout.
 
 ## Next test session
 
+Run on 2026-12-14. The results so far come from the user's report and are recorded in the
+sections below. The session's three logs (`buddy-session-01.txt` to `-03.txt`) are still to
+be read, and this list gets rewritten once they are.
+
 Needs a robot build with the 2026-12-07 changes, and the backend and frontend deployed from
 the same day. With an older robot build the new backend still shows the camera and takes
-head moves, but has no wheels, frame rate, or video delay. The domain file checks under
-Robot setup come first: Backend ASR cannot work until they pass.
+head moves, but has no wheels, frame rate, or video delay.
 
 Everything below is done on the admin site's **Robot view** unless it says "on Buddy".
 
@@ -108,6 +111,10 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   note whether the head buttons still answer, and photograph any message Buddy showed while
   starting. Leave Buddy running until the log is saved
 
+**Backend ASR**
+- [ ] *If it works*, then use the admin's option to save audio for a chat and listen to
+  it once the chat is over. See if it sounds fine (might be some timing issues though...)
+
 **Carried over**
 
 - [ ] Head: press Up, Down, Left, Right, and Center on the Head pad, then Down straight
@@ -130,104 +137,33 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 
 - [x] BuddyChat v2 shows in the BuddyCore app menu after a reboot (2026-11-30)
 - [x] The Companion domain file
-  ([buddychat_v2.json](../buddy-docs/buddy-config/2026-12/buddychat_v2.json)) pushed to
-  `/sdcard/Configs/Users/Default/Companion/Domain/`, followed by a reboot (2026-12-07)
-- [ ] The domain file taking effect, so the app runs at `WAKE_UP` (needed for Backend ASR).
-  On 2026-12-07 it did not: the app still opened as Buddy's default mission (`BuddyChat_v2`,
-  `USER_COMMAND`, `declared in file: null`). The checks below find out why
-
-### Domain file checks
-
-In this order, about 15 minutes, with no new build needed. The commands run in the
-`platform-tools` terminal, after `./adb connect <robot-ip>:5555`, like the ones in
-[buddy-config/README.md](../buddy-docs/buddy-config/README.md). Each searches on the robot
-itself, so it works the same from a Mac or a Windows computer and prints its answer in the
-terminal.
-
-**Check 1. Where Buddy keeps its own domain files.**
-
-```bash
-./adb shell "find /sdcard -name telebuddy.json"
-```
-
-It should print one path that ends in `/telebuddy.json`. The folder is everything before
-that. If the folder is `/sdcard/Configs/Users/Default/Companion/Domain`, our file is
-already beside Buddy's own; go to check 2. If it is another folder, copy our file there
-too, and list the folder to see that it arrived:
-
-```bash
-./adb push "<path/to/file>/buddychat_v2.json" "<folder from check 1>/buddychat_v2.json"
-./adb shell ls "<folder from check 1>"
-```
-
-If the `find` prints nothing, note that and go on.
-
-**Check 2. Whether Companion loaded our file.** Restart Buddy from its menu. As soon as its
-home screen is back:
-
-```bash
-./adb connect <robot-ip>:5555
-./adb shell "logcat -d | grep 'Add domain from sdcard'"
-```
-
-It should print one line per domain file, and one of them must be ours:
-
-```
-… Add domain from sdcard: buddychat_v2.json
-```
-
-If it prints nothing at all, the start-up lines have already left Buddy's log: restart
-again and run it sooner. If it prints Blue Frog's four files without ours, Companion is not
-reading the folder our file is in.
-
-**Check 3. Whether the menu icon uses our mission.** Open BuddyChat v2 from the menu icon,
-then:
-
-```bash
-./adb shell "logcat -d | grep -E 'Add mission|Replace by wait for end mission'"
-```
-
-| The last lines say | Meaning |
-|---|---|
-| `declared in file: buddychat_v2.json` and `priority WAKE_UP` | Our mission is in use. Start a chat and press Backend ASR: the first real test of whether `WAKE_UP` frees the microphone |
-| `Add mission: BuddyChat_v2, with priority: USER_COMMAND, declared in file: null` | The default mission again, as on 2026-12-07. Go to check 4 |
-
-**Check 4. Only if check 2 passed and check 3 did not.** Close the app, say "OK Buddy",
-wait until Buddy listens, say "open buddy chat", and run check 3's command again. After
-that, two variants of the file are worth one restart each: the mission named exactly
-`BuddyChat v2`, and the task `runActivity(com.example.buddychat_v2)`, the form the menu
-itself runs. If none works, ask Blue Frog.
-
-**Check 5. A workaround to try at any point.** In Buddy's Settings, switch "OK Buddy" off
-if there is such a switch (BuddySDK's settings list has `EnableOkBuddyWithCerence`), then
-press Backend ASR.
+  ([buddychat_v2.json](../buddy-docs/buddy-config/2026-12/buddychat_v2.json)) in
+  `/sdcard/Configs/Users/Default/Companion/Domains/`, beside Blue Frog's `telebuddy.json`,
+  followed by a restart (2026-12-14). The guide says `Domain/`, where our file sat from
+  2026-12-07 with no effect. A `find` from `/sdcard` needs the trailing slash
+  (`find /sdcard/ ...`), because `/sdcard` is a link
+- [x] The domain file taking effect, so the app runs at `WAKE_UP`: after the move, Backend
+  ASR recorded (2026-12-14). The `Add domain from sdcard` and `Add mission` lines in
+  `buddy-session-03.txt` are still to be read
 
 ## Backend ASR
 
 - [x] Microphone permission prompt, and the backend accepting `set_input_mode` (2026-11-30)
 - [x] Buddy's STT restarts after Backend ASR gives up (2026-11-30)
-- [ ] Recording: every press on 2026-11-30 and 2026-12-07 ended with "the microphone is in
-  use". Buddy's speech service keeps the microphone open for the "OK Buddy" wake word
-  (`Cerence is recording`), before, during and after a chat, and Android 9 allows only one
-  recording at a time. So starting Backend ASR before the chat, or waiting longer for
-  Buddy's STT to stop, cannot help. The guide's fix is the domain file's `WAKE_UP` priority
-  (p. 30), which has never been in effect (next item)
-- [ ] The domain file has never been seen to load. When Buddy starts, Companion prints
-  `Add domain from sdcard: <file>` for each domain file it reads. The older logs in
-  `buddy-logs/old_app_versions/` hold 10 start-ups of the earlier robot, from 2025-09-15 to
-  2026-02-12, and each lists only Blue Frog's own `teamchat.json`, `spark.json`,
-  `buddydiag.json` and `telebuddy.json`. In every log, old and new, the app runs as the
-  default mission at `USER_COMMAND`, from the menu icon and from Android Studio. The
-  2026-12-07 logs have no start-up lines, so whether today's robot loaded the file is not
-  known: Robot setup's checks 1 and 2 answer it. The guide says nothing about how the menu
-  icon picks a mission (its whole text was searched; only pp. 26 to 30 mention domain files)
+- [x] Recording: every press on 2026-11-30 and 2026-12-07 ended with "the microphone is in
+  use", because Buddy's speech service keeps the microphone for the "OK Buddy" wake word
+  unless the app runs at `WAKE_UP`. With the domain file in `Domains/`, Backend ASR
+  recorded (2026-12-14)
 - [x] When recording is refused, Buddy's message and the log say how many other recordings
   Android reports and their audio source, and that Buddy keeps the microphone for
   "OK Buddy" unless the app runs at `WAKE_UP` (written 2026-12-07, untested on the robot)
 - [x] A log line when each screen starts, `Screen <n> started with Companion task id …
   and permissions …`, shows how Buddy started the app (written 2026-12-07, untested)
-- [ ] Biomarker scores for Buddy chats depend on this: the backend scores only speech it
-  recognized itself, so a chat on Buddy's own STT produces none
+- [x] Biomarker scores for Buddy chats: once Backend ASR was on, the listener page showed
+  scores from the biomarker that needs audio (2026-12-14). A chat on Buddy's own STT gets
+  none, since the backend scores only speech it recognized itself
+- [ ] The voice commands in the domain file (`speechTriggers`, such as "open buddy chat" and
+  "hey derrick"): not tried yet
 
 ## Video, head, and telemetry
 
@@ -238,12 +174,14 @@ press Backend ASR.
   Studio start on 2026-12-07. BuddySDK restarts an app that Companion did not start, and the
   old screen's `onDestroy` runs after the new screen's `onCreate`, so the 2026-11-30 fix
   (clearing the flag in `onCreate`) could not work. Now only the newest screen's `onDestroy`
-  shuts down what the screens share (fixed 2026-12-07, untested on the robot)
+  shuts down what the screens share (fixed 2026-12-07; the head moved after an Android
+  Studio start on 2026-12-14)
 - [x] Head, down and left: the look code sent a negative speed, as the guide says (p. 33),
   and Buddy refused it (`[moveYes] speed should be strictly positive`). On 2026-12-07 that
   closed the app once and left the head on "busy" the other time; only "up" worked. The
   speed is now always positive and the target angle sets the direction, and each follow-up
-  motor command goes out from the motor thread (fixed 2026-12-07, untested on the robot)
+  motor command goes out from the motor thread (fixed 2026-12-07; up and down worked on
+  2026-12-14)
 - [x] Video could open two media sockets when a late probe answer arrived during a newer
   press; `openSocket` now ignores it and logs "Ignored a second probe answer" (fixed
   2026-11-30, untested)
@@ -253,7 +191,21 @@ press Backend ASR.
 - [x] Video and Backend ASR log every state change with its reason, in `DPU_` lines starting
   "Video" or "Backend ASR" (2026-11-30)
 - [x] Frame rate the backend can set, 1 to 20 (`set_video_config`), with capture time, frame
-  size, and send queue in the state (written 2026-12-07, untested on the robot)
+  size, and send queue in the state (written 2026-12-07, used on 2026-12-14)
+- [ ] The frame rate tops out near 9 fps: set to 10, 15 or 20, it stayed at about 9.0 to 9.2
+  (2026-12-14). Each frame is grabbed and encoded on one thread before the next, so a
+  capture time near 110 ms would explain it. **Capture** under Video stream, in the
+  Telemetry tab, shows that time
+- [ ] Latency on 2026-12-14, from two screenshots of one session (recent / session average;
+  the user's page, then the co-researcher's): Input latency 175/192 and 283/283 ms (likely
+  one press), Video delay 182/177 and 182/168, Robot ↔ Server 137/101 and 128/90, Server ↔
+  Page 40/42 and 36/35, Command total 61/80 and 74/86. Command total includes a trip to
+  Buddy and back, yet it is lower than Robot ↔ Server, and why is not known. The heartbeat
+  goes out once a second, a whole number of frame ticks, so it may land in a capture every
+  time
+- [ ] A latency summary in the backend log at the end of each chat: each number's average
+  and its sample count (suggested 2026-12-14). Input latency, Video delay and Server ↔ Page
+  are measured in the browser, so the page would have to send them
 - [x] Sensor readings in logcat once a second while Video is on, in lines starting `Sensors`
   (written 2026-12-07, untested on the robot)
 - [x] Input latency: Buddy counts the commands it has answered and stamps the count on every
@@ -279,41 +231,69 @@ press Backend ASR.
   `temperatureErrors 1`, timestamps 0, every distance -1); the head IMU did
 - [ ] The sign of the head angles: "up" (+15°) looked up on 2026-12-07; left and right are
   unchecked. Also whether the head holds after the motor is disabled
+- [x] The head buttons step 15° from the nearest step position, and refuse a step past the
+  guide's limits ("Head is already as far up as it goes"): 3 steps up, 2 down, 6 each way.
+  Until 2026-12-14 they went to fixed angles, so Up, Up, Down, Down ended 15° down
+  (`HeadMotors.look`; written 2026-12-14, untested on the robot)
+- [ ] The head's range is the guide's: pitch −35° to 45° (its tutorial says −45° to 45°),
+  yaw −90° to 90°. None of it is checked on the robot; Buddy's own animations stay within
+  −30° to 40° on both axes
+- [ ] Whether both head motors can move at once. The app runs one head move at a time, so
+  Up then Left works only one after the other. Buddy's own animations set both axes in one
+  instruction (9 of the 137 in the saved logs, such as yes 10°, no 30°), so the hardware
+  likely can; `buddySayYes` and `buddySayNo` together are untried
+- [ ] Head map on the Robot view: a box of the head's range to scale, one dot per step, and
+  where the head points ("1 right · 2 up"). Shown both beside the camera and left of the
+  Head pad until one is chosen (written 2026-12-14, not deployed)
 - [ ] A head move that Buddy never answers would leave the head on "busy" until the app
   closes. Not seen so far, so nothing times it out
 
 ## Wheels
 
 - [x] One guarded step per command, 10 cm at 0.10 m/s, behind a lock on Buddy's screen
-  (`WheelMotors`, `WheelSafety`; written 2026-12-07, never run on the robot)
-- [ ] Check the base's distance sensors and the seven ledge sensors (`tof1` to `tof7` in the
-  `body` source) on the robot: the wheel checks read them, and none has been verified.
-  Where each ledge sensor sits, and what raises its alarm, is not documented
-- [ ] Whether the robot's BuddyOS accepts the low-acceleration form of `moveBuddy` (the
-  guide says BuddyOS 1.4 or later)
-- [ ] Whether a positive speed with a positive distance is forward, as the guide says
-- [ ] Whether a positive speed with a negative distance moves Buddy backward. The guide
-  gives the direction to the speed's sign (p. 36), but Buddy refused a negative head speed
-  on 2026-12-07, so since then a step keeps its speed positive and Backward sends a
-  negative distance, as the guide's `goStraightNoPrecision` takes one (p. 37). Buddy may
-  refuse that, or ignore the sign and move forward (written 2026-12-07, never run)
+  (`WheelMotors`, `WheelSafety`; written 2026-12-07, ran on 2026-12-14 with the sensor
+  checks off)
+- [ ] The sensor checks are off: `CHECK_SENSORS = false` in `WheelSafety` (2026-12-14), so
+  nothing stops a step at a ledge or an obstacle, and `WheelSafetyTest` fails. Turn them
+  back on once the base sensors read correctly. The Around Buddy rows on the page still
+  show what the checks would do
+- [ ] The base sensors blocked every step on 2026-12-14 with nothing near, on a clear,
+  glossy wooden floor, before and after a restart and after wiping them. One reading copied
+  from the Telemetry tab shows why. Back: the Back ToF read 35 mm (`distance1ObjBack`),
+  though it counted no object (`numObjDetBack` 0). Front: the Left US read 112 mm
+  (`distanceUSFL`, amplitude 2130; its second echo, 468 mm, had 25092). Ledge: sensor 3 was
+  in error (`tof3Error`, distance 0), with every alarm off and the others reading 29 to
+  60 mm; errors came and went on every ledge sensor but 6. The Center, Right and Back ToF
+  timestamps were near 4294935900 (about -31 s, read as signed) against a robot clock of
+  1279399, and only the Left ToF's was current, so those three may not be updating. The
+  logs' `Sensors` lines, once a second, show how each moved; at 12:49 Chicago time a hand
+  covered the back sensor. Where each ledge sensor sits, and what raises its alarm, is
+  still not documented
+- [ ] Whether Buddy itself stops the wheels at a ledge. The guide names no such stop, and
+  with our checks off, steps ran through ledge sensor errors (2026-12-14). No ledge alarm
+  has been raised yet. A safe test: someone holds Buddy a few cm off the floor, the ledge
+  dots in the Telemetry tab are noted (red is an alarm), and Forward is pressed. If the
+  wheels turn, Buddy does not stop for alarms
+- [x] The robot's BuddyOS accepts the low-acceleration form of `moveBuddy` (2026-12-14)
+- [x] A positive speed with a positive distance is forward (2026-12-14)
+- [x] A positive speed with a negative distance moves Buddy backward (2026-12-14). Buddy
+  refused a negative head speed on 2026-12-07, so a step keeps its speed positive
 - [ ] What a distance sensor reads for something closer than it can measure (if it reads 0,
   the checks see a clear path)
 - [x] Turns in place, 15° per command at no more than 30°/s, behind the same lock, checked
   against every distance sensor, front and back (`WheelMotors`, `WheelSafety`; written
-  2026-12-07, never run on the robot)
-- [ ] Which way Buddy turns. A turn sends a positive speed and a signed angle: positive for
-  left (counter-clockwise seen from above), negative for right. The guide gives the
-  direction to the speed's sign instead (p. 35), and its two rotation calls disagree about
-  which sign is clockwise, so either button may turn the other way or be refused
+  2026-12-07, ran on 2026-12-14)
+- [x] Which way Buddy turns: Left and Right turned as labelled, as reported on 2026-12-14. A
+  turn sends a positive speed and a signed angle: positive for left (counter-clockwise seen
+  from above), negative for right
 - [ ] Whether 15° at the lowest acceleration finishes in good time. The one turn in the
   older logs, a full circle at 30°/s on 2025-09-25, took 13.1 s
 - [ ] Whether a turn should need the back sensor. As built, anything within 30 cm of any
   distance sensor refuses a turn
 - [ ] No sensor looks sideways, so a turn cannot see something right beside Buddy. Keep
   both sides clear when turning
-- [ ] Holding a button to drive, and a way to move when a sensor is broken (not built;
-  decided 2026-12-07 to start with steps only and no override)
+- [ ] Holding a button to drive (not built; decided 2026-12-07 to start with steps only).
+  The only override is the all-or-nothing `CHECK_SENSORS` switch above
 
 ## Chat
 
@@ -359,4 +339,3 @@ Details: [media-implementation-plan.md](update-plans/media-implementation-plan.m
 - [ ] Command timeouts, duplicate ids, `command_result`
 - [ ] Stop both features when the app goes to the background
 - [ ] Automated tests for the media protocol
-- [ ] Fix the `HeadMotors.java` pitch comment (it says −45°; the guide says −35°)

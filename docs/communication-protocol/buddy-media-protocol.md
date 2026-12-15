@@ -143,7 +143,7 @@ backend resets the 3-second heartbeat timer.
 | `name` | `data` | Ack |
 |---|---|---|
 | `get_media_state` | `null` | `ok: true` |
-| `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, or `"Unknown direction: <x>"` |
+| `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, `"Head is already as far <direction> as it goes"`, or `"Unknown direction: <x>"` |
 | `move_wheels` | `{"direction": "forward" \| "backward" \| "turn_left" \| "turn_right"}` | `ok: true` when the step started; `ok: false` with one of the refusals in 2.4, or `"Unknown direction: <x>"` |
 | `stop_wheels` | `null` | `ok: true` (the wheels are stopped as the frame arrives, before this ack) |
 | `set_video_config` | `{"fps": 10}` | `ok: true`; `ok: false` with `"Unsupported fps: <x>"` outside 1 to 20 |
@@ -188,10 +188,13 @@ backend resets the 3-second heartbeat timer.
   the SDK at the time of the ack.
 - `wheels` is described in 2.4.
 
-**Look moves** go to fixed angles, at 10°/s, one at a time; the motor is disabled after each
-move. `up`/`down` set pitch to +15°/−15°, `left`/`right` set yaw to −30°/+30°, and `center`
-sets pitch to 0 and then yaw to 0. A move already in progress when Video stops is allowed to
-finish.
+**Look moves** turn the head one 15° step, at 10°/s, one at a time; the motor is disabled
+after each move. `up`/`down` step pitch and `left`/`right` step yaw, from the nearest
+multiple of 15° (so the head stays on a 15° grid), and `center` sets pitch to 0 and then
+yaw to 0. A step is refused when it would pass the guide's limits: pitch −35° to +45°
+(up is positive), yaw −90° to +90° (right is positive; unchecked on the robot). So the
+head reaches 3 steps up, 2 down, and 6 each way. A move already in progress when Video
+stops is allowed to finish.
 
 ### 2.4 Wheel steps
 
