@@ -225,7 +225,7 @@ closing, the button, and a touch on Buddy during a step all lock them again.
 | The wheels are locked | `Wheels are locked (unlock them on Buddy's screen)` |
 | A step is running | `Wheels are busy` |
 | Less than 1 s since the last step ended | `Wait a moment between wheel moves` |
-| No body sensor reading in the last 300 ms | `Body sensors are not reporting` |
+| No body sensor reading in the last 500 ms | `Body sensors are not reporting` |
 | A ledge sensor (`tof1` to `tof7`) is in alarm or error | `Ledge sensor <n> raised its alarm`, `Ledge sensor <n> reports an error` |
 | A sensor the step is checked against is in error or switched off | `<sensor> reports an error`, `<sensor> is switched off` |
 | That sensor sees an object nearer than 300 mm | `<sensor> sees an object at <mm> mm` |
@@ -237,7 +237,7 @@ A distance of 0 means the sensor sees nothing; 65535 or a negative value means i
 switched off (BuddySDK guide 2.4, pp. 43-44).
 
 **A running step is stopped** with `USB.emergencyStopMotors` when a body reading fails the
-same checks, when no reading arrives for 300 ms, when the SDK has not reported
+same checks, when no reading arrives for 500 ms, when the SDK has not reported
 `WHEEL_MOVE_FINISHED` after 4 s, on `stop_wheels`, on a touch on Buddy's head or body, when
 Video turns off, when the chat ends, or when the app screen closes.
 

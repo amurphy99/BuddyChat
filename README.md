@@ -108,7 +108,7 @@ Not exact -- some systems offload functionality to other helpers.
 * **`BuddySTT`**: Handles Speech-to-Text. Listens continuously from the start of a chat until the goodbye, including while Buddy speaks (the pause in `STTCallbacks` is commented out).
 * **`BuddyTTS`**: Handles Text-to-Speech, with Buddy's mouth animation, and runs a callback when the speech ends. It does not pause STT.
 * **`BehaviorTasks`**: Manages physical animations (like "Wake Up" and "Sleep").
-* **`HeadMotors`**: Nods, shakes, and the five fixed head looks the backend can ask for. It owns the motor thread that every motor command goes through.
+* **`HeadMotors`**: Nods, shakes, and the five head looks the backend can ask for (a 15° step up, down, left, or right, and center). It owns the motor thread that every motor command goes through.
 * **`WheelMotors`**: Moves Buddy one short, slow step when the backend asks (10 cm forward or backward, or a 15° turn in place), and stops a step from any thread. The wheels stay locked until someone unlocks them on Buddy's screen. **`WheelSafety`** holds the rules that refuse or stop a step: a ledge sensor's alarm, or a distance sensor that is in error, switched off, or sees something too close.
 
 ### 🎛 Optional Buttons (off by default, usable once a chat is running)

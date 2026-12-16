@@ -15,15 +15,12 @@ notices the reason: a blocking or silent sensor, a touch on Buddy, stop_wheels,
 Video turning off, the chat ending, or the app closing. The calls that start a
 step go through the motor thread HeadMotors owns.
 
-NOTE: No wheel step has run on the robot yet. The low-acceleration moveBuddy
-      form (BuddyOS 1.4 or later) and every sensor WheelSafety reads are
-      unchecked, and so is the direction. The guide gives it to the speed's sign
-      (2.4, p. 36), but the robot refused a negative head speed on 2026-12-07.
-      A step therefore keeps its speed positive, and Backward sends a negative
-      distance, as goStraightNoPrecision takes one (p. 37). Buddy may refuse
-      that, or ignore the sign and move forward. A turn does the same with its
-      angle: positive for left (counter-clockwise seen from above), negative for
-      right. Which way Buddy turns for each sign is unchecked too.
+NOTE: Steps ran on the robot on 2026-12-14 with WheelSafety's sensor checks
+      off, and each went the way it is named. A step keeps its speed positive,
+      as the robot refused a negative head speed on 2026-12-07: Backward sends
+      a negative distance, as goStraightNoPrecision takes one (guide 2.4,
+      p. 37), and a turn's angle is positive for left (counter-clockwise seen
+      from above) and negative for right.
 
 */
 package com.example.buddychat.utils.motors;
@@ -65,7 +62,7 @@ public final class WheelMotors {
     // Step timing (a step should take between one and two seconds)
     private static final long COOLDOWN_MS       = 1_000L;  // Wait after a step ends before the next may start
     private static final long MOVE_TIMEOUT_MS   = 4_000L;  // Stop a step the SDK has not reported finished by then
-    private static final long SENSOR_MAX_AGE_MS =   300L;  // Oldest body reading a step may rely on (they arrive about every 100 ms)
+    private static final long SENSOR_MAX_AGE_MS =   500L;  // Oldest body reading a step may rely on (they arrive 6 to 13 times a second)
     private static final long WATCH_INTERVAL_MS =   100L;  // How often a running step's deadline and sensor feed are checked
 
     // Steps the backend can request over the media socket (a turn is in place)
@@ -74,6 +71,7 @@ public final class WheelMotors {
     // Lock and step state (read from several threads; a step starts and ends under the class lock)
     private static volatile boolean          unlocked;                        // Set on Buddy's screen; cleared by every shutdown
     private static volatile boolean          moving;                          // A step is being enabled or is running
+    private static volatile boolean          stopping;                        // A stop is braking the current step, and will end it
     private static volatile Direction        direction = Direction.FORWARD;   // Direction of the current or last step
     private static volatile long             deadlineMs;                      // When the current step counts as overdue (elapsedRealtime clock)
     @Nullable private static volatile String lastStop;                        // Why the last step was cut short (null when it finished)
@@ -137,6 +135,7 @@ public final class WheelMotors {
         final int id = ++moveId;
         direction  = wanted;
         lastStop   = null;
+        stopping   = false;
         deadlineMs = now + MOVE_TIMEOUT_MS;
         moving     = true;
         final boolean turn = (wanted == Direction.TURN_LEFT) || (wanted == Direction.TURN_RIGHT);
@@ -205,6 +204,9 @@ public final class WheelMotors {
         // A stopped step's late callback must not end the step that followed it
         if ((id != moveId) || !moving) { return; }
 
+        // A stop ends its own step (the SDK answers "Cancelled" before the stop's brake)
+        if (stopping) { return; }
+
         release(failure);
         if (failure == null) { Log.i(TAG, String.format("%s %s step finished",   TAG, direction         )); }
         else                 { Log.w(TAG, String.format("%s %s step failed: %s", TAG, direction, failure)); }
@@ -216,9 +218,14 @@ public final class WheelMotors {
     // --------------------------------------------------------------------------------
     // Stop a running step at once (from any thread; does nothing when no step is running)
     public static void stop(String reason) {
+        /*
+        On 2026-12-14 the SDK answered the move "Cancelled" before it sent the brake, so
+        `stopping` keeps endMove from disabling the wheels first and from replacing `reason`.
+        */
         if (!moving) return;
 
         // 1) Brake before waiting for the lock (the SDK stops with its highest deceleration; guide 2.4, p. 35)
+        stopping = true;
         BuddySDK.USB.emergencyStopMotors(new IUsbCommadRsp.Stub() {
             @Override public void onSuccess(String result) { Log.i(TAG, String.format("%s Emergency stop sent: %s", TAG, result)); }
             @Override public void onFailed (String error ) { onStopFailed(error); }

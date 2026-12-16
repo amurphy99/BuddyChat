@@ -6,13 +6,14 @@ which is git-ignored, so those links work only in a local checkout.
 
 ## Next test session
 
-Run on 2026-12-14. The results so far come from the user's report and are recorded in the
-sections below. The session's three logs (`buddy-session-01.txt` to `-03.txt`) are still to
-be read, and this list gets rewritten once they are.
+The 2026-12-14 session's three logs (`buddy-logs/2026-12-14/`) are read, and what they show is
+recorded in the sections below. Their clock reads 7 hours ahead of Chicago: 12:49 in Chicago
+is 19:49 in the logs.
 
-Needs a robot build with the 2026-12-07 changes, and the backend and frontend deployed from
-the same day. With an older robot build the new backend still shows the camera and takes
-head moves, but has no wheels, frame rate, or video delay.
+Needs a robot build with the head steps and the 2026-12-15 wheel-stop change (pull, then
+Android Studio's play button), and the frontend with the head map deployed. The wheels'
+sensor checks are still off (`CHECK_SENSORS` in `WheelSafety`), so nothing stops a step at a
+ledge or an obstacle.
 
 Everything below is done on the admin site's **Robot view** unless it says "on Buddy".
 
@@ -20,9 +21,7 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 
 - [ ] Save the whole session's log. In the `platform-tools` terminal, right after
   `./adb connect <robot-ip>:5555` and before opening the app, start the command below and
-  leave it running. Stop it with Ctrl+C at the end and send `buddy-session.txt`. It has no
-  length limit; the four Android Studio logs saved on 2026-12-07 held 3 min 43 s,
-  5 min 12 s, 3 min 15 s and 18 s
+  leave it running. Stop it with Ctrl+C at the end and send `buddy-session.txt`
 
   ```bash
   ./adb logcat -v threadtime > buddy-session.txt
@@ -38,98 +37,97 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 
 - [ ] Use a second terminal window in `platform-tools` for any other `adb` command while
   the capture runs, and note the clock time of anything odd
-- [ ] Open the app from the BuddyCore menu, not from Android Studio (the Android Studio
-  start is its own check, under Carried over)
+- [ ] After an Android Studio install, open the app once more from the BuddyCore menu. Only
+  a menu start runs our domain file's mission, which Backend ASR needs (see Robot setup)
+- [ ] During a chat, say aloud what you are about to do ("covering Buddy's left front sensor
+  now"). Buddy's speech recognition writes it into the log with the time, which is how the
+  2026-12-14 hand tests could be matched to the sensor readings
 - [ ] For the wheel tests, put Buddy on the floor in a clear area, never on a table, and
   keep someone beside it. A touch on Buddy's head stops it
 
-**Sensors first, with the wheels locked**
+**Head (the new 15° steps)**
 
-- [ ] Open the **Telemetry** tab, under Chat History on the right (the tabs open on
-  "None", which shows nothing)
-- [ ] Distances: hold a hand about 20 cm, and then about 5 cm, in front of each sensor on
-  the base (front middle, both front corners, and the back). In the Telemetry tab's
-  distance map, note which reading changes each time, what it shows with nothing in front
-  ("clear" is expected), and what it shows at 5 cm
-- [ ] Ledge sensors: note the seven dots in the Telemetry tab while Buddy stands on the
-  floor (seven green dots are expected)
-- [ ] If any reading says "error" or "off", note which one. The wheels will refuse to move
-  toward that sensor
-- [ ] Beside the camera picture, under **Around Buddy**: with a hand about 50 cm in front,
-  **Front** should show its distance in cm (the closest of the five front sensors). Nearer
-  than 30 cm, the row should turn into a red box that says "blocked: closer than 30 cm".
-  Do the same behind Buddy for **Back**. Note what each shows with nothing there ("clear"
-  is expected), and whether **Ledge** says "ok"
+- [ ] Press Center first. Buddy's wake-up animation at the start of each chat leaves the head
+  about 10° up (2026-12-14); afterwards the map should say "Centered"
+- [ ] Press Up four times. Each of the first three should tilt the head up one step, and the
+  fourth should be refused with "Head is already as far up as it goes" under the Head pad;
+  the map should say "3 up" and 45°. The limits are the guide's and unchecked, so stop if
+  the head strains or makes a noise, and note where
+- [ ] Press Down until it is refused: it should stop at "2 down" and 30°
+- [ ] Press Center, then Up, Up, Down, Down. The head should end straight, and the map should
+  say "Centered"
+- [ ] Press Right once, and note which way the head turns, as Buddy sees it. If it turns to
+  Buddy's left, the buttons and the map are mirrored. Left was never pressed on 2026-12-14
+- [ ] Press Right until it is refused (6 steps, 90°), then Left the same way, watching for
+  strain as above
+- [ ] The head map shows both beside the camera and left of the Head pad: note which is
+  easier to follow
 
-**Wheels**
+**Sensors (wheels locked)**
 
-- [ ] With the wheels still locked: the pill in the Robot Controls header should say
-  **Wheels Locked**, the Wheels pad should be grayed out except for Stop, and the line
-  under the pad should say "Locked. Tap Wheels on Buddy's screen."
-- [ ] On Buddy, tap **Wheels** so it says "Wheels: unlocked". The pill should change to
-  **Wheels Unlocked**. Press Forward once: Buddy should move about 10 cm forward and stop,
-  and the line under the pad should say "Forward · started". Press Backward once. Note the
-  direction and distance each time
-- [ ] Hold a hand about 20 cm in front of Buddy and press Forward. It should refuse and
-  name the sensor
-- [ ] Press Forward, and touch Buddy's head while it moves. It should stop, its button
-  should say "Wheels: locked", and the page's pill should say **Wheels Locked**
-- [ ] Backward only after Forward has worked, and with the space in front of Buddy clear
-  as well. Backward now sends a positive speed and a negative distance, which has never
-  run: Buddy may refuse it, or ignore the sign and move forward, where only the back sensor
-  is being checked. Keep a hand ready to touch Buddy's head. Note which way it moves, and
-  if the app closes or the step times out, note the time
-- [ ] Turns, only after Forward has worked, with at least 30 cm clear all around Buddy.
-  Press Left on the Wheels pad once: Buddy should turn about 15° in place and stop. Press
-  Right once.
-  Note which way Buddy turns for each button, how far, and how long it takes. The signs are
-  unverified, so a button may turn it the other way, or be refused
-- [ ] Hold a hand about 20 cm behind Buddy and press a turn button. It should refuse and
-  name the back sensor. Try the same in front
-- [ ] Unlock again, press Forward, then Stop right away. It should stop, and the line under
-  the Wheels pad should say "Stop · stopped"
+- [ ] Photograph Buddy's base close up from the front, both sides, and the back, so each
+  sensor window can be matched to the guide's photo (p. 43: Left US, Left ToF, Front ToF,
+  Right ToF, and Right US across the front, and one ToF at the back). The guide does not say
+  where the seven ledge sensors are
+- [ ] Cover one front sensor window at a time with a hand, at about 5 cm and then 20 cm, for
+  about 10 seconds each, saying aloud which window, counted from Buddy's own left. Note
+  which readings in the Telemetry tab change. The Left US (`distanceUSFL`) held one value
+  through each whole start-up on 2026-12-14 (112, 131, and 273 mm): note whether anything
+  changes it
+- [ ] Back: hold a hand 5 cm and then 20 cm behind Buddy, about 10 seconds each, then leave
+  nothing within 1 m behind it. On 2026-12-14 the Back ToF (`distance1ObjBack`) read 2 to
+  11 cm all session and never 0 (clear)
+- [ ] Ledge sensors: note the seven dots with Buddy standing on the floor, and whether sensor
+  3 still reports an error
+
+**Wheels (sensor checks off)**
+
+- [ ] Ledge stop: someone holds Buddy a few cm off the floor, and the ledge dots should show
+  alarms, as they did at 12:30 on 2026-12-14. Press Forward. If the wheels turn, Buddy itself
+  does not stop at a ledge
+- [ ] Press Forward, and touch Buddy's head while it moves. It should stop, its button should
+  say "Wheels: locked", and the page's pill should say **Wheels Locked**. Not tried on
+  2026-12-14: the head touches came between steps
+- [ ] Press Forward, then Stop right away. It should stop, and the line under the Wheels pad
+  should say "Stop · stopped". The two Stop presses on 2026-12-14 came while no step ran
 - [ ] Press Forward, and turn Video off on Buddy while it moves. It should stop
+- [ ] After each of those three stops, Buddy's screen should not say "Buddy did not confirm
+  the wheel stop" (Buddy answered the one stop on 2026-12-14 with an error). Then, once the
+  page can send moves again, press Back once: Buddy should move for over a second. The step
+  right after that stop "finished" at once and probably did not move
 - [ ] Whenever a step is refused or cut short, note the exact words in the line under the
-  Wheels pad (a refusal has a red dot, and a step cut short says "cut short:" and why)
+  Wheels pad (a refusal has a red dot, and a step cut short says "cut short:" and why). A
+  step cut short should name our reason, such as "Body sensors stopped reporting", not "The
+  wheel move failed (Cancelled)" as on 2026-12-14
 
 **Camera and latency**
 
-- [ ] Frame rate: with **Camera FPS** in the Robot Controls header, try 10, 15, and 20 for
-  about a minute each. Note **FPS** and **Delay** to the right of the picture, and Arriving,
-  Capture, and Queue under **Video stream** in the Telemetry tab
-- [ ] Latency bar: at 5 fps and again at 20 fps, note both numbers in each of the five
-  tiles. The large one is the average of the recent readings, and "session" is the average
-  of every reading since Video turned on (for the page's own tiles, since the page opened)
-- [ ] Input latency, the first tile: it stays "—" until a head, wheel, or FPS button is
-  pressed. Press a head button about ten times at 5 fps and again at 20 fps, and note the
-  tile each time. It should come out near half of Command total, plus Video delay, plus
-  half the time between frames (100 ms at 5 fps, 25 ms at 20), and so be lower at 20 fps.
-  Also judge by eye whether the picture starts to move about that long after a press
-- [ ] Video: when the page says "Camera off", note the time, what Buddy's button says, and
-  whether it was just pressed
-- [ ] Video: if no picture arrives, copy the red line under "Waiting for the first image",
-  note whether the head buttons still answer, and photograph any message Buddy showed while
-  starting. Leave Buddy running until the log is saved
+- [ ] Frame rate: at 5, 10, and 20 fps, note **Capture**, **Queue**, and **Arriving** under
+  Video stream in the Telemetry tab, and **FPS** beside the picture. Capture shows whether
+  grabbing a frame takes the 110 ms that would explain the 9 fps ceiling; the log has
+  nothing per frame to check it with
+- [ ] Before closing the Robot view at the end, screenshot the whole page, latency bar
+  included: its numbers are not saved anywhere yet
+- [ ] Video: if the page says "Camera off", or no picture arrives, note the time, what
+  Buddy's Video button says, and the red line under "Waiting for the first image". Neither
+  happened on 2026-12-14
 
 **Backend ASR**
+
 - [ ] *If it works*, then use the admin's option to save audio for a chat and listen to
   it once the chat is over. See if it sounds fine (might be some timing issues though...)
+- [ ] Voice commands from our domain file, with the app closed: say "OK Buddy", then "open
+  buddy chat". Then try "hey derrick" on its own. Note which ones open the app
+- [ ] Right after an Android Studio start, before opening the app from the menu, turn Backend
+  ASR on once. It is expected to fail with "the microphone is held by another recording",
+  as Buddy restarts the app without our domain file's mission. Copy what it says
 
 **Carried over**
 
-- [ ] Head: press Up, Down, Left, Right, and Center on the Head pad, then Down straight
-  after Up. Each should move once, and the line under the pad should never say "Head is
-  busy" afterwards. Note whether Left turns to Buddy's left, whether the head stays put
-  afterwards, and the two angles beside **Head**, to the left of the picture, after each
-  move (the first is up and down, the second left and right; their signs are unchecked)
-- [ ] Android Studio start: start the app with Android Studio's play button, start a chat,
-  turn Video on, and press a head button. The head should move, the numbers in the
-  Telemetry tab should keep changing, and Buddy's three buttons should show their new states
-- [ ] Backend ASR, after the Robot setup checks: turn it on, speak, check `user_utt` on the
-  admin page, turn it off, and check that Buddy's own STT answers again. If it fails, copy
-  Buddy's message word for word: it now says whether another recording holds the microphone
-- [ ] Video and Backend ASR on together for a few minutes
 - [ ] Whenever a chat ends by itself, note the time and what was just said
+- [ ] Near the end, during a chat, press the menu button on Buddy's screen once, and note
+  whether the app closes and the chat ends. That probably ended two chats on 2026-12-14.
+  Then reopen the app from the menu
 - [ ] Afterwards: stop the log capture and send `buddy-session.txt`, with the backend's
   Docker logs for the same times
 
@@ -142,9 +140,14 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   followed by a restart (2026-12-14). The guide says `Domain/`, where our file sat from
   2026-12-07 with no effect. A `find` from `/sdcard` needs the trailing slash
   (`find /sdcard/ ...`), because `/sdcard` is a link
-- [x] The domain file taking effect, so the app runs at `WAKE_UP`: after the move, Backend
-  ASR recorded (2026-12-14). The `Add domain from sdcard` and `Add mission` lines in
-  `buddy-session-03.txt` are still to be read
+- [x] The domain file taking effect, so the app runs at `WAKE_UP` (2026-12-14). Opened from
+  the menu after the move, the app started as our mission, `Open_the_app_BuddyChat_v2` at
+  `CHATBOT`, "declared in file: buddychat_v2.json", and Companion then lowered it to a wait
+  at `WAKE_UP`. Buddy's speech service let go of the microphone, and Backend ASR recorded.
+  The `Add domain from sdcard` lines had left the log's buffer before the capture started
+- [ ] An Android Studio start probably runs the app without our mission: Buddy restarts it as
+  a default one ("declared in file: null", as every start did before the move). Not seen
+  since the move; the Backend ASR check in Next test session settles it
 
 ## Backend ASR
 
@@ -153,17 +156,21 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [x] Recording: every press on 2026-11-30 and 2026-12-07 ended with "the microphone is in
   use", because Buddy's speech service keeps the microphone for the "OK Buddy" wake word
   unless the app runs at `WAKE_UP`. With the domain file in `Domains/`, Backend ASR
-  recorded (2026-12-14)
+  recorded through a whole 6-minute chat with Video on (2026-12-14, 37 transcripts)
 - [x] When recording is refused, Buddy's message and the log say how many other recordings
   Android reports and their audio source, and that Buddy keeps the microphone for
-  "OK Buddy" unless the app runs at `WAKE_UP` (written 2026-12-07, untested on the robot)
+  "OK Buddy" unless the app runs at `WAKE_UP` (written 2026-12-07). Both tries on
+  2026-12-14 before the domain file moved said "held by another recording (1 active, audio
+  source 1)", and Buddy's STT came back each time
 - [x] A log line when each screen starts, `Screen <n> started with Companion task id …
-  and permissions …`, shows how Buddy started the app (written 2026-12-07, untested)
+  and permissions …`, shows how Buddy started the app (written 2026-12-07). On 2026-12-14
+  an Android Studio start showed task id `null` and then a second screen with an id, and the
+  menu start after the domain file moved showed a single screen with an id
 - [x] Biomarker scores for Buddy chats: once Backend ASR was on, the listener page showed
   scores from the biomarker that needs audio (2026-12-14). A chat on Buddy's own STT gets
   none, since the backend scores only speech it recognized itself
 - [ ] The voice commands in the domain file (`speechTriggers`, such as "open buddy chat" and
-  "hey derrick"): not tried yet
+  "hey derrick"): not tried yet (in Next test session)
 
 ## Video, head, and telemetry
 
@@ -180,8 +187,8 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   and Buddy refused it (`[moveYes] speed should be strictly positive`). On 2026-12-07 that
   closed the app once and left the head on "busy" the other time; only "up" worked. The
   speed is now always positive and the target angle sets the direction, and each follow-up
-  motor command goes out from the motor thread (fixed 2026-12-07; up and down worked on
-  2026-12-14)
+  motor command goes out from the motor thread (fixed 2026-12-07; up, down, right, and
+  center worked on 2026-12-14, and left was not pressed)
 - [x] Video could open two media sockets when a late probe answer arrived during a newer
   press; `openSocket` now ignores it and logs "Ignored a second probe answer" (fixed
   2026-11-30, untested)
@@ -207,14 +214,16 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   and its sample count (suggested 2026-12-14). Input latency, Video delay and Server ↔ Page
   are measured in the browser, so the page would have to send them
 - [x] Sensor readings in logcat once a second while Video is on, in lines starting `Sensors`
-  (written 2026-12-07, untested on the robot)
+  (written 2026-12-07; on 2026-12-14 they showed what the page could not, below and under
+  Wheels)
 - [x] Input latency: Buddy counts the commands it has answered and stamps the count on every
   state and image (`commands_handled`), so the page can time a press to the first picture
-  taken after Buddy acted on it (written 2026-12-07, untested on the robot). It times the
-  first picture that could show the move, not the moment the motors visibly start
+  taken after Buddy acted on it (written 2026-12-07; it showed 175 to 283 ms on
+  2026-12-14). It times the first picture that could show the move, not the moment the
+  motors visibly start
 - [ ] The Video button said "off" while images were still arriving (2026-11-30). Very likely
   the Android Studio start: the old screen's `onDestroy` removed the listeners that update
-  the button labels. The Android Studio start check in the next test session confirms it
+  the button labels. Not reported after the two Android Studio starts on 2026-12-14
 - [ ] No picture after one restart on 2026-12-07 ("Waiting for the first image"). Buddy had
   shown a camera message while starting, and its vision service was reopening the camera 5
   times a second (91 times in the 18 s of log). The app only asks that service for its
@@ -223,18 +232,24 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   reason under the waiting message (written 2026-12-07, untested)
 - [ ] A clearer on-screen sign that Video is streaming, such as a green dot, besides the
   button text
-- [ ] Telemetry may be stale: two head readings copied on 2026-11-30 were identical,
-  timestamps included, though the SDK sends new ones about every 100 ms. Very likely the
-  Android Studio start again: the old screen's `onDestroy` turned the USB sensor callback
-  off. The logcat lines starting `Sensors` now show what the app held each second
+- [x] Telemetry may be stale: two head readings copied on 2026-11-30 were identical,
+  timestamps included. Not on 2026-12-14: after both Android Studio starts the readings kept
+  arriving about 10 times a second (6 to 13, by the `seq` count in the `Sensors` lines)
 - [ ] The head's ToF and temperature sensors never reported on 2026-11-30 (`tofError 1`,
-  `temperatureErrors 1`, timestamps 0, every distance -1); the head IMU did
+  `temperatureErrors 1`, timestamps 0, every distance -1), nor on 2026-12-14; the head IMU
+  did
 - [ ] The sign of the head angles: "up" (+15°) looked up on 2026-12-07; left and right are
-  unchecked. Also whether the head holds after the motor is disabled
+  unchecked (only Right was pressed on 2026-12-14, and which way it turned was not noted)
+- [x] The head holds its angle after the motor is disabled: -15° for 3 minutes and 30° for
+  4 minutes on 2026-12-14. Each look ended within 1° of its target
+- [ ] Buddy's wake-up animation at the start of a chat leaves the head about 10° up
+  (2026-12-14). A step starts from the nearest step position, so from there the first Up
+  goes to 30° and the first Down to 0°. Centering the head once the animation ends would
+  avoid that (not built)
 - [x] The head buttons step 15° from the nearest step position, and refuse a step past the
   guide's limits ("Head is already as far up as it goes"): 3 steps up, 2 down, 6 each way.
-  Until 2026-12-14 they went to fixed angles, so Up, Up, Down, Down ended 15° down
-  (`HeadMotors.look`; written 2026-12-14, untested on the robot)
+  Until 2026-12-14 they went to fixed angles, so Up, Up, Down, Down ended 15° down, as the
+  2026-12-14 logs show (`HeadMotors.look`; written 2026-12-14, untested on the robot)
 - [ ] The head's range is the guide's: pitch −35° to 45° (its tutorial says −45° to 45°),
   yaw −90° to 90°. None of it is checked on the robot; Buddy's own animations stay within
   −30° to 40° on both axes
@@ -252,42 +267,65 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 
 - [x] One guarded step per command, 10 cm at 0.10 m/s, behind a lock on Buddy's screen
   (`WheelMotors`, `WheelSafety`; written 2026-12-07, ran on 2026-12-14 with the sensor
-  checks off)
+  checks off: 43 straight steps and 17 turns)
 - [ ] The sensor checks are off: `CHECK_SENSORS = false` in `WheelSafety` (2026-12-14), so
   nothing stops a step at a ledge or an obstacle, and `WheelSafetyTest` fails. Turn them
-  back on once the base sensors read correctly. The Around Buddy rows on the page still
-  show what the checks would do
+  back on once the base sensors read correctly: as they read on 2026-12-14, the Left US,
+  the Back ToF and ledge sensor 3 (below) would refuse every step. The Around Buddy rows on
+  the page still show what the checks would do
 - [ ] The base sensors blocked every step on 2026-12-14 with nothing near, on a clear,
-  glossy wooden floor, before and after a restart and after wiping them. One reading copied
-  from the Telemetry tab shows why. Back: the Back ToF read 35 mm (`distance1ObjBack`),
-  though it counted no object (`numObjDetBack` 0). Front: the Left US read 112 mm
-  (`distanceUSFL`, amplitude 2130; its second echo, 468 mm, had 25092). Ledge: sensor 3 was
-  in error (`tof3Error`, distance 0), with every alarm off and the others reading 29 to
-  60 mm; errors came and went on every ledge sensor but 6. The Center, Right and Back ToF
-  timestamps were near 4294935900 (about -31 s, read as signed) against a robot clock of
-  1279399, and only the Left ToF's was current, so those three may not be updating. The
-  logs' `Sensors` lines, once a second, show how each moved; at 12:49 Chicago time a hand
-  covered the back sensor. Where each ledge sensor sits, and what raises its alarm, is
-  still not documented
+  glossy wooden floor, before and after a restart and after wiping them. Every refusal named
+  a ledge sensor, as that rule runs first. The logs' `Sensors` lines show the three faults
+  in the next items
+- [ ] Front: the Left US (`distanceUSFL`) held one value, echo strength included, through
+  each whole start-up on 2026-12-14 (112 mm, then 131, then 273), so the Front row stayed
+  "closer than 30 cm". The Right US changed normally and read 0 (nothing) about half the
+  time, except in the second start-up, when it too held one value (109 mm)
+- [ ] Back: the Back ToF (`distance1ObjBack`) read 19 to 110 mm all through 2026-12-14 and
+  never 0, also after Buddy was moved, at about 12:30 Chicago, to a spot at least 3 feet
+  from anything on every side. Its reading shifted when Buddy was moved or tipped, so it may
+  be seeing the floor or Buddy's own shell. The hand held behind Buddy at 12:49 did not
+  stand out
+- [ ] Ledge: sensor 3 was in error in 96% of the readings on 2026-12-14, reading 0. Sensors 1,
+  2, 4, 5, and 7 went into error together in 20 to 40% of the readings, and sensor 6 almost
+  never; between errors they read steady distances of 30 to 60 mm. At 12:30 Chicago,
+  probably while Buddy was being moved away from a desk (its vertical acceleration dipped),
+  sensors 1, 2, 4, 5, and 7 read 255 mm and raised their alarms. Where each sits is not
+  documented
+- [x] The other body readings on 2026-12-14: the three front ToFs read 0 when clear and
+  changed under a hand, often all three at once (the guide's photo puts them side by side,
+  the side beams crossing; p. 43). `numObjDet*` stayed 0 even then, and the second to
+  fourth objects stayed -1 (65535 on the Left ToF). The Center, Right, and Back ToF
+  timestamps that looked stuck are 16-bit: they wrap every 65.5 s and do update
 - [ ] Whether Buddy itself stops the wheels at a ledge. The guide names no such stop, and
-  with our checks off, steps ran through ledge sensor errors (2026-12-14). No ledge alarm
-  has been raised yet. A safe test: someone holds Buddy a few cm off the floor, the ledge
-  dots in the Telemetry tab are noted (red is an alarm), and Forward is pressed. If the
-  wheels turn, Buddy does not stop for alarms
+  with our checks off, steps ran through ledge sensor errors (2026-12-14). The alarms at
+  12:30 came while the checks were still on, so no step ran then. The lift test is in Next
+  test session
 - [x] The robot's BuddyOS accepts the low-acceleration form of `moveBuddy` (2026-12-14)
 - [x] A positive speed with a positive distance is forward (2026-12-14)
 - [x] A positive speed with a negative distance moves Buddy backward (2026-12-14). Buddy
   refused a negative head speed on 2026-12-07, so a step keeps its speed positive
 - [ ] What a distance sensor reads for something closer than it can measure (if it reads 0,
-  the checks see a clear path)
+  the checks see a clear path). On 2026-12-14 the Right US read 0, with no echo, for 20 s
+  while a hand was "covering better" (12:49:50 to 12:50:08 Chicago); which window the hand
+  covered is not known
+- [ ] One backward step (12:45:20 Chicago) was cut short after 0.5 s by our own check that
+  body readings arrive at least every 300 ms; they come 6 to 13 times a second. Buddy
+  answered the move "Cancelled" before it sent the stop's brake, and our code ended the step
+  on that answer: it disabled the wheels before the brake went out, and the page showed
+  "The wheel move failed (Cancelled)". The brake then answered `NOK`, probably because the
+  wheels were already disabled. The next backward step "finished" 10 ms after it was sent,
+  so it probably did not move. Changed on 2026-12-15, not yet run on the robot: the limit is
+  500 ms, and a stop ends its own step after the brake, keeping its own reason. The checks
+  are in Next test session
 - [x] Turns in place, 15° per command at no more than 30°/s, behind the same lock, checked
   against every distance sensor, front and back (`WheelMotors`, `WheelSafety`; written
   2026-12-07, ran on 2026-12-14)
 - [x] Which way Buddy turns: Left and Right turned as labelled, as reported on 2026-12-14. A
   turn sends a positive speed and a signed angle: positive for left (counter-clockwise seen
   from above), negative for right
-- [ ] Whether 15° at the lowest acceleration finishes in good time. The one turn in the
-  older logs, a full circle at 30°/s on 2025-09-25, took 13.1 s
+- [x] A 15° turn at the lowest acceleration takes 1.3 to 1.4 s, and a 10 cm step 1.3 to
+  1.7 s (2026-12-14)
 - [ ] Whether a turn should need the back sensor. As built, anything within 30 cm of any
   distance sensor refuses a turn
 - [ ] No sensor looks sideways, so a turn cannot see something right beside Buddy. Keep
@@ -303,6 +341,12 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   calls `StatusController.stop`). Since 2026-12-07 the log names what ended each chat (the
   button, the phrase that matched, or the screen closing), and the screen's pause, resume,
   and stop
+- [ ] On 2026-12-14 Companion closed the app twice (12:32:28 and 12:37:01 Chicago), ending
+  both chats ("the app screen closed"). Each time Buddy's own launcher had come back on
+  screen about 1.5 s before (BuddyCore logs "retour au mode silencieux"), and Companion then
+  counted the app's task as finished. The person at the robot probably pressed the menu
+  button that stays on Buddy's screen while an app is open, to restart the app. If so,
+  opening the menu ends the chat. The check is in Next test session
 - [ ] The opposite also happens: "I don't think so but we should stop the chat" did not end
   the chat on 2026-12-07, because `UserIntent` treats a "don't" up to 40 characters before
   "stop" as a refusal
