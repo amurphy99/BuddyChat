@@ -11,8 +11,8 @@ Both buttons are off when the app starts and when each chat starts. Neither can 
 until a chat is running. A failed switch or a lost connection shows a toast on the robot,
 logs a `DPU_` line, and turns that feature off; the chat itself keeps going. A failed camera
 grab, head move, or wheel step is only logged (and reported in the state), and Video keeps
-streaming. A third button, **Wheels**, unlocks the wheels for the backend's wheel steps
-(2.4); it starts locked in every chat.
+streaming. A third button, **Wheels**, unlocks the wheels for the backend's wheel steps and
+drives (2.4); it starts locked in every chat.
 
 The backend does not check Buddy's messages field by field. It forwards them as sent, and it
 does not answer a malformed message with an error.
@@ -145,6 +145,7 @@ backend resets the 3-second heartbeat timer.
 | `get_media_state` | `null` | `ok: true` |
 | `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, `"Head is already as far <direction> as it goes"`, or `"Unknown direction: <x>"` |
 | `move_wheels` | `{"direction": "forward" \| "backward" \| "turn_left" \| "turn_right"}` | `ok: true` when the step started; `ok: false` with one of the refusals in 2.4, or `"Unknown direction: <x>"` |
+| `drive_wheels` | `{"forward": 1 \| 0 \| -1, "left": 1 \| 0 \| -1}` | `ok: true` when Buddy drives that way, or when both are 0 (the drive ended); `ok: false` with one of the refusals in 2.4, `"Video is off"`, or `"Unknown drive: forward <x>, left <y>"` |
 | `stop_wheels` | `null` | `ok: true` (the wheels are stopped as the frame arrives, before this ack) |
 | `set_video_config` | `{"fps": 10}` | `ok: true`; `ok: false` with `"Unsupported fps: <x>"` outside 1 to 20 |
 | anything else | | `ok: false`, `"Unknown command: <name>"` |
@@ -196,12 +197,13 @@ yaw to 0. A step is refused when it would pass the guide's limits: pitch −35°
 head reaches 3 steps up, 2 down, and 6 each way. A move already in progress when Video
 stops is allowed to finish.
 
-### 2.4 Wheel steps
+### 2.4 Wheel steps and drives
 
-Code: `utils/motors/WheelMotors.java` and `WheelSafety.java`. Nothing here has run on the
-robot yet.
+Code: `utils/motors/WheelMotors.java` and `WheelSafety.java`. Steps ran on the robot on
+2026-12-14, with the sensor checks off (`CHECK_SENSORS` in `WheelSafety`). No drive has run
+on it yet.
 
-One `move_wheels` is one step, after which the wheels are disabled again:
+**Steps.** One `move_wheels` is one step, after which the wheels are disabled again:
 
 | `direction` | Step |
 |---|---|
@@ -210,21 +212,33 @@ One `move_wheels` is one step, after which the wheels are disabled again:
 
 Every step uses the SDK's lowest acceleration (`BuddyAccelerations.LOW`). The speed sent to
 the SDK is always positive: `backward` sends a negative distance, and a turn sends a positive
-angle for left (counter-clockwise seen from above) and a negative one for right. Those signs
-are unverified, and Buddy may refuse one, or move or turn the other way. Buddy does every
-safety check itself; the backend only relays the command.
+angle for left (counter-clockwise seen from above) and a negative one for right. Buddy does
+every safety check itself; the backend only relays the command.
+
+**Drives.** `drive_wheels` keeps Buddy moving while the admin page holds an arrow key.
+`forward` is 1 for forward and -1 for backward, `left` is 1 for left and -1 for right, and
+both together drive a curve. The speeds are the steps' own, 0.10 m/s and 30°/s, sent with
+`setBuddySpeed`. Which sign of its turning speed is left is unverified.
+
+- The page sends one when the held keys change and repeats it every 200 ms while any are
+  held. Buddy stops by itself about half a second after the last one.
+- Both 0 means the keys are up: Buddy stops, and the next drive may start at once.
+- A drive is refused and stopped for the same reasons as a step. One that turns is checked
+  against every distance sensor, as a turn is. Until 1 s after a drive was cut short, another
+  `drive_wheels` is answered with `"Stopped: <reason>"`, so the page learns why.
+- `drive_wheels` and `stop_wheels` act as their frames arrive, in the order they were sent.
 
 **The lock.** The wheels start locked in every chat. Only the **Wheels** button on Buddy's
 screen unlocks them, and only while a chat is running. The chat ending, the app screen
-closing, the button, and a touch on Buddy during a step all lock them again.
+closing, the button, and a touch on Buddy during a step or a drive all lock them again.
 
-**A step is refused** (`ok: false`, with the reason as `message`) when:
+**A step or a drive is refused** (`ok: false`, with the reason as `message`) when:
 
 | Reason | `message` |
 |---|---|
 | The wheels are locked | `Wheels are locked (unlock them on Buddy's screen)` |
-| A step is running | `Wheels are busy` |
-| Less than 1 s since the last step ended | `Wait a moment between wheel moves` |
+| A step is running, or a drive when a step is asked for | `Wheels are busy` |
+| Less than 1 s since a step ended or a drive was cut short | `Wait a moment between wheel moves` |
 | No body sensor reading in the last 500 ms | `Body sensors are not reporting` |
 | A ledge sensor (`tof1` to `tof7`) is in alarm or error | `Ledge sensor <n> raised its alarm`, `Ledge sensor <n> reports an error` |
 | A sensor the step is checked against is in error or switched off | `<sensor> reports an error`, `<sensor> is switched off` |
@@ -236,13 +250,13 @@ A turn swings the whole base, so it is checked against all six.
 A distance of 0 means the sensor sees nothing; 65535 or a negative value means it is
 switched off (BuddySDK guide 2.4, pp. 43-44).
 
-**A running step is stopped** with `USB.emergencyStopMotors` when a body reading fails the
-same checks, when no reading arrives for 500 ms, when the SDK has not reported
-`WHEEL_MOVE_FINISHED` after 4 s, on `stop_wheels`, on a touch on Buddy's head or body, when
+**A running step or drive is stopped** with `USB.emergencyStopMotors` when a body reading fails the
+same checks, when no reading arrives for 500 ms, when the SDK has not reported a step
+`WHEEL_MOVE_FINISHED` after 4 s, when no `drive_wheels` has kept a drive up for 500 ms, on `stop_wheels`, on a touch on Buddy's head or body, when
 Video turns off, when the chat ends, or when the app screen closes.
 
 In the state, `wheels.unlocked` and `wheels.moving` say where the wheels are, and
-`wheels.last_stop` is why the last step was cut short (`null` when it finished).
+`wheels.last_stop` is why the last step or drive was cut short (`null` when it finished).
 
 ### 2.5 Telemetry
 
@@ -293,8 +307,8 @@ take turns on one thread, so a command is never answered partway through a captu
 ### 2.7 Stopping
 
 The Video button, the chat ending, 3 seconds without a backend command, or the media socket
-closing or failing all close the media socket with code 1000, and stop a wheel step that is
-running. `media_stop` is not sent.
+closing or failing all close the media socket with code 1000, and stop a wheel step or drive
+that is running. `media_stop` is not sent.
 
 ---
 

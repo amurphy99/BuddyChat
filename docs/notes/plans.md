@@ -10,10 +10,11 @@ The 2026-12-14 session's three logs (`buddy-logs/2026-12-14/`) are read, and wha
 recorded in the sections below. Their clock reads 7 hours ahead of Chicago: 12:49 in Chicago
 is 19:49 in the logs.
 
-Needs a robot build with the head steps and the 2026-12-15 wheel-stop change (pull, then
-Android Studio's play button), and the frontend with the head map and the area map
-deployed. The wheels' sensor checks are still off (`CHECK_SENSORS` in `WheelSafety`), so
-nothing stops a step at a ledge or an obstacle.
+Needs a robot build with the head steps, the 2026-12-15 wheel-stop change, and the
+arrow-key driving (pull, then Android Studio's play button), and the backend and frontend
+with the head map, the area map, and the arrow-key driving deployed. The wheels' sensor
+checks are still off (`CHECK_SENSORS` in `WheelSafety`), so nothing stops a step or a
+drive at a ledge or an obstacle.
 
 Everything below is done on the admin site's **Robot view** unless it says "on Buddy".
 
@@ -112,6 +113,32 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   Wheels pad (a refusal has a red dot, and a step cut short says "cut short:" and why). A
   step cut short should name our reason, such as "Body sensors stopped reporting", not "The
   wheel move failed (Cancelled)" as on 2026-12-14
+
+**Driving with the arrow keys (after the wheel stops above work)**
+
+- [ ] Nothing but the driver and the person beside Buddy stops a drive at an obstacle. Use
+  the open part of the room, away from any ledge or stairs, with someone ready to touch
+  Buddy. Click the Robot view once first, so the page has the keys
+- [ ] Tap **Left** for under half a second. Buddy should turn to its own left. If it turns
+  right, the sign is wrong: make `DRIVE_LEFT_RAD_PER_SEC` negative in `WheelMotors`
+- [ ] Tap **Up**, then **Down**: forward, then backward. Then hold Up for about 3 seconds:
+  Buddy should keep rolling slowly and smoothly, and stop when the key comes up. Note how
+  far it rolls after that
+- [ ] Let go of Up and press it again at once: Buddy should set off again without a pause
+- [ ] Hold Up, add Left, then let go of Up: a curve, then a turn in place, with no stop
+  between
+- [ ] The automatic stop: on the driver's Mac, run `sleep 10; networksetup
+  -setairportpower en0 off` in a terminal, click back on the page, and hold Up until the
+  Wi-Fi goes off. Zoom drops too, so agree on it first, and have the person at the robot
+  watch. Buddy should stop by itself within about a second, with the key still down, and
+  the log should say "The drive command stopped arriving". Turn the Wi-Fi back on
+  afterwards. That line during ordinary driving means the connection stalls for longer
+  than the half second allowed
+- [ ] Hold Up, and have someone touch Buddy's head: it should stop, and the wheels should
+  lock. Then again with the page's Stop button, keeping the key down: Buddy should stay
+  stopped
+- [ ] Buddy's screen should not say "Buddy did not confirm the wheel stop" when a key is
+  let go: each release sends the same stop as the Stop button
 
 **Camera and latency**
 
@@ -403,8 +430,13 @@ and can flicker between two echoes.
   distance sensor refuses a turn
 - [ ] No sensor looks sideways, so a turn cannot see something right beside Buddy. Keep
   both sides clear when turning
-- [ ] Holding a button to drive (not built; decided 2026-12-07 to start with steps only).
-  The only override is the all-or-nothing `CHECK_SENSORS` switch above
+- [ ] Driving while an arrow key is held (`drive_wheels`, `WheelMotors.drive`, and the
+  page's `useArrowKeyDrive`; written 2026-12-16, not yet run on the robot). It uses the
+  steps' speeds, 0.10 m/s and 30°/s, and stops by itself half a second after the last
+  command. Two keys together drive a curve. Buddy's own routines use the same SDK command,
+  and the logs show it holding a speed until a zero is sent. The checks are in Next test
+  session
+- [ ] The only sensor override is the all-or-nothing `CHECK_SENSORS` switch above
 
 ## Chat
 
