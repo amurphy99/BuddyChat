@@ -34,7 +34,7 @@ public class WheelSafetyTest {
     // An object at the stop distance or beyond does not block
     @Test public void objectAtTheStopDistanceDoesNotBlock() {
         final BodySensorData body = new BodySensorData();
-        body.distance1ObjCenter = 300;
+        body.distance1ObjCenter = 150;
         body.distance1ObjBack   = 900;
         Assert.assertNull(WheelSafety.blocked(WheelMotors.Direction.FORWARD,  body));
         Assert.assertNull(WheelSafety.blocked(WheelMotors.Direction.BACKWARD, body));
@@ -47,16 +47,16 @@ public class WheelSafetyTest {
     // A close object in front blocks forward only
     @Test public void closeObjectInFrontBlocksForwardOnly() {
         final BodySensorData body = new BodySensorData();
-        body.distance1ObjCenter = 250;
-        Assert.assertEquals("Center ToF sees an object at 250 mm", WheelSafety.blocked(WheelMotors.Direction.FORWARD, body));
+        body.distance1ObjCenter = 90;
+        Assert.assertEquals("Center ToF sees an object at 90 mm", WheelSafety.blocked(WheelMotors.Direction.FORWARD, body));
         Assert.assertNull(WheelSafety.blocked(WheelMotors.Direction.BACKWARD, body));
     }
 
     // A close object behind blocks backward only
     @Test public void closeObjectBehindBlocksBackwardOnly() {
         final BodySensorData body = new BodySensorData();
-        body.distance1ObjBack = 120;
-        Assert.assertEquals("Back ToF sees an object at 120 mm", WheelSafety.blocked(WheelMotors.Direction.BACKWARD, body));
+        body.distance1ObjBack = 60;
+        Assert.assertEquals("Back ToF sees an object at 60 mm", WheelSafety.blocked(WheelMotors.Direction.BACKWARD, body));
         Assert.assertNull(WheelSafety.blocked(WheelMotors.Direction.FORWARD, body));
     }
 
@@ -122,14 +122,14 @@ public class WheelSafetyTest {
     // A close object in front or behind blocks a turn either way
     @Test public void closeObjectInFrontOrBehindBlocksATurn() {
         final BodySensorData front = new BodySensorData();
-        front.distanceUSFL = 200;
-        Assert.assertEquals("Left US sees an object at 200 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT,  front));
-        Assert.assertEquals("Left US sees an object at 200 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, front));
+        front.distanceUSFL = 70;
+        Assert.assertEquals("Left US sees an object at 70 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT,  front));
+        Assert.assertEquals("Left US sees an object at 70 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, front));
 
         final BodySensorData behind = new BodySensorData();
-        behind.distance1ObjBack = 120;
-        Assert.assertEquals("Back ToF sees an object at 120 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT,  behind));
-        Assert.assertEquals("Back ToF sees an object at 120 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, behind));
+        behind.distance1ObjBack = 60;
+        Assert.assertEquals("Back ToF sees an object at 60 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_LEFT,  behind));
+        Assert.assertEquals("Back ToF sees an object at 60 mm", WheelSafety.blocked(WheelMotors.Direction.TURN_RIGHT, behind));
     }
 
     // A sensor that cannot be trusted, front or back, blocks a turn, and so does a ledge

@@ -41,8 +41,8 @@ final class WheelSafety {
     //       sensors always reported a block (front, back, and the ledge sensors)
     private static final boolean CHECK_SENSORS = false;
 
-    // Closest an object may be to a sensor the step is checked against
-    private static final int STOP_DISTANCE_MM = 300;
+    // Closest an object may be to a sensor the step is checked against (300 mm until 2026-12-16)
+    private static final int STOP_DISTANCE_MM = 150;
 
     // Distance a ToF sensor reports while it is disabled (an ultrasound sensor reports -1)
     private static final int TOF_DISABLED_MM = 65_535;

@@ -11,9 +11,9 @@ recorded in the sections below. Their clock reads 7 hours ahead of Chicago: 12:4
 is 19:49 in the logs.
 
 Needs a robot build with the head steps and the 2026-12-15 wheel-stop change (pull, then
-Android Studio's play button), and the frontend with the head map deployed. The wheels'
-sensor checks are still off (`CHECK_SENSORS` in `WheelSafety`), so nothing stops a step at a
-ledge or an obstacle.
+Android Studio's play button), and the frontend with the head map and the area map
+deployed. The wheels' sensor checks are still off (`CHECK_SENSORS` in `WheelSafety`), so
+nothing stops a step at a ledge or an obstacle.
 
 Everything below is done on the admin site's **Robot view** unless it says "on Buddy".
 
@@ -74,14 +74,27 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   which readings in the Telemetry tab change. The Left US (`distanceUSFL`) held one value
   through each whole start-up on 2026-12-14 (112, 131, and 273 mm): note whether anything
   changes it
+- [ ] While covering each window, note where the arc shows up on the area map beside the
+  Wheels pad. Where each sensor sits and aims on the map is a guess, so an arc on the wrong
+  side or at the wrong angle shows what to correct (`telemetryFields.ts` in the backend repo)
 - [ ] Back: hold a hand 5 cm and then 20 cm behind Buddy, about 10 seconds each, then leave
   nothing within 1 m behind it. On 2026-12-14 the Back ToF (`distance1ObjBack`) read 2 to
   11 cm all session and never 0 (clear)
+- [ ] How far the front sensors see: stand a large box on the floor straight in front of
+  Buddy, 10 cm away, then move it back 10 cm at a time to 1.5 m, waiting about 5 seconds at
+  each spot and saying the distance aloud. Stand beside the box, not behind it, and keep
+  the rest of the front clear for 2 m. Do it again in front of Buddy's left corner and
+  then its right corner. Note where each Front reading in the Telemetry tab goes to 0. On
+  2026-12-14 nothing read farther than 76 cm; the guide gives 130 cm for the ToFs and
+  80 cm for the ultrasound (US) sensors. This sets how far the area map can reach
 - [ ] Ledge sensors: note the seven dots with Buddy standing on the floor, and whether sensor
   3 still reports an error
 
 **Wheels (sensor checks off)**
 
+- [ ] Where each ledge sensor sits: with the wheels locked, hold Buddy and tilt it gently
+  a few centimeters onto each side in turn (front, back, its left, its right), saying aloud
+  which side is lifted. Note which numbered dots under the area map turn red each time
 - [ ] Ledge stop: someone holds Buddy a few cm off the floor, and the ledge dots should show
   alarms, as they did at 12:30 on 2026-12-14. Press Forward. If the wheels turn, Buddy itself
   does not stop at a ledge
@@ -263,8 +276,58 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [ ] A head move that Buddy never answers would leave the head on "busy" until the app
   closes. Not seen so far, so nothing times it out
 
+## Sensors
+
+Every sensor Buddy has, and what the 2026-12-14 logs showed for each. Placement and aim
+come from the guide (p. 43) and are unchecked. The details are in the Wheels and Video,
+head, and telemetry items.
+
+A ToF ("time of flight") times a pulse of infrared light: a narrow beam, precise, up to
+130 cm by the guide, but it misses anything outside its beam and may miss dark, shiny, soft,
+or slanted surfaces. An ultrasound (US) sensor times a sound echo: a wide cone that catches
+large objects anywhere in front of it, but it cannot say where in the cone, reaches 80 cm,
+and can flicker between two echoes.
+
+| Sensor | Type | Where, aimed | Worked on 2026-12-14? | Useful so far? |
+|---|---|---|---|---|
+| Left US | ultrasound | front left, out to the left | No: one value each start-up | No |
+| Left ToF | ToF | front, across to Buddy's right | Yes on hands (23 mm); seldom saw more (max 54 cm) | Missed the couch |
+| Center ToF | ToF | front middle, ahead | Yes: hands 28 mm, objects to 74 cm | Missed the couch |
+| Right ToF | ToF | front, across to Buddy's left | Yes: hands 28 mm, objects to 76 cm | Tracked the couch to 29 cm, then lost it |
+| Right US | ultrasound | front right, out to the right | Yes, except stuck at 109 mm all of log 2 | The most useful: followed the couch to 11 cm |
+| Back ToF | ToF | back | No: 2 to 11 cm all day, never clear | No |
+| Ledge 1 to 7 | ToF at the floor | under the base, places unknown | Partly: floor at 3 to 6 cm, alarms when moved; 3 in error 96%, 1, 2, 4, 5, 7 in error together 20 to 40% | Untested: the lift test |
+| Head ToF | ToF | head, probably ahead | No: error, no readings (also 2026-11-30) | No |
+| Head touch (left, top, right) | touch | head | Yes | Yes: stops and locks the wheels |
+| Body touch (torso, shoulders) | touch | body | Yes | Yes: stops and locks the wheels |
+| Proximity flags of the 6 touch sensors | near or not | same | On a few times, cause unclear | No distance, so not for a map |
+| Body IMU | accelerometer, gyroscope | body | Yes: showed Buddy moved at 12:30 | Could tell tilting or lifting |
+| Head IMU | accelerometer, gyroscope | head | Yes | Head angle only |
+| Wheel counters (`displacement`) | wheel rotation | wheels | Reported, not checked | Could show whether a step moved |
+| Wide-angle camera | camera | head | Yes | Yes: driving by video |
+| Zoom camera | camera | head | "Not supported yet" (SDK) | No |
+| Microphones | audio | head | Yes | Yes |
+| Head temperature | temperature | head | No: error (also 2026-11-30) | No |
+| IR receiver (`irState`) | infrared remote | body | Read 255 throughout | Not for surroundings |
+
 ## Wheels
 
+- [ ] Area map on the Robot view: a round map 2 m across in 25 cm squares, with Buddy as a
+  solid circle in the middle, each distance sensor's view as a faint wedge, what it reads
+  as an arc (red inside the stop distance), and a red cross on a sensor in error or
+  switched off. Under it, the seven ledge sensors as numbered dots, as in the Telemetry
+  tab. Shown both beside the Wheels pad and in the camera panel's right column until one
+  is chosen after the next test session; the camera copy is cut off on short windows
+  (written 2026-12-16, not deployed). Buddy is drawn 35 cm across (the manufacturer's
+  560 × 350 × 350 mm); where each sensor sits, aims, and how wide it sees are estimates
+- [ ] Stop distance lowered from 30 to 15 cm on 2026-12-16 (`STOP_DISTANCE_MM` in
+  `WheelSafety`, and `WHEEL_STOP_DISTANCE_MM` on the Robot view), not yet run on the robot.
+  Inactive while `CHECK_SENSORS` is off. In the couch approach (below), only the Right US's
+  last logged readings (about 112 mm) were under 15 cm
+- [ ] Ledge sensor 3 is ignored by the Robot view's warnings (`LEDGE_SENSORS_IGNORED` in the
+  backend repo's `telemetryFields.ts`, 2026-12-16): it never turns the Ledge row red, and
+  its dot is dimmed but still shows its state. `WheelSafety` on the robot still counts it,
+  which matters once `CHECK_SENSORS` is back on
 - [x] One guarded step per command, 10 cm at 0.10 m/s, behind a lock on Buddy's screen
   (`WheelMotors`, `WheelSafety`; written 2026-12-07, ran on 2026-12-14 with the sensor
   checks off: 43 straight steps and 17 turns)
@@ -309,6 +372,16 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   the checks see a clear path). On 2026-12-14 the Right US read 0, with no echo, for 20 s
   while a hand was "covering better" (12:49:50 to 12:50:08 Chicago); which window the hand
   covered is not known
+- [ ] A couch was lost by the ToFs on the way in. On 2026-12-14 (12:44:03 to 12:44:19
+  Chicago) six forward steps drove Buddy up to the back of a couch. The Right US followed
+  it from 578 to about 112 mm. The Right ToF agreed with it to 287 mm, then read 0
+  (nothing) for the rest of the way, and the Center and Left ToFs never saw it. A hand in
+  front of a window read 23 to 30 mm on every ToF, so the ToFs can measure that close; the
+  couch probably left their beams. With the 30 cm stop distance, only the Right ToF's 287
+  mm or the Right US would have stopped Buddy; at 20 cm, only the Right US (194 mm). The
+  Left US, which is stuck, could not have. The logs hold one reading a second, so readings
+  between them are not known. Repeat with something large and low on each side of the
+  front
 - [ ] One backward step (12:45:20 Chicago) was cut short after 0.5 s by our own check that
   body readings arrive at least every 300 ms; they come 6 to 13 times a second. Buddy
   answered the move "Cancelled" before it sent the stop's brake, and our code ended the step
@@ -326,7 +399,7 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   from above), negative for right
 - [x] A 15° turn at the lowest acceleration takes 1.3 to 1.4 s, and a 10 cm step 1.3 to
   1.7 s (2026-12-14)
-- [ ] Whether a turn should need the back sensor. As built, anything within 30 cm of any
+- [ ] Whether a turn should need the back sensor. As built, anything within 15 cm of any
   distance sensor refuses a turn
 - [ ] No sensor looks sideways, so a turn cannot see something right beside Buddy. Keep
   both sides clear when turning

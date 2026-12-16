@@ -228,7 +228,7 @@ closing, the button, and a touch on Buddy during a step all lock them again.
 | No body sensor reading in the last 500 ms | `Body sensors are not reporting` |
 | A ledge sensor (`tof1` to `tof7`) is in alarm or error | `Ledge sensor <n> raised its alarm`, `Ledge sensor <n> reports an error` |
 | A sensor the step is checked against is in error or switched off | `<sensor> reports an error`, `<sensor> is switched off` |
-| That sensor sees an object nearer than 300 mm | `<sensor> sees an object at <mm> mm` |
+| That sensor sees an object nearer than 150 mm | `<sensor> sees an object at <mm> mm` |
 
 Forward is checked against the three front ToF sensors and the two ultrasound sensors
 (`Center ToF`, `Left ToF`, `Right ToF`, `Left US`, `Right US`); backward against `Back ToF`.
