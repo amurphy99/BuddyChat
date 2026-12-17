@@ -11,9 +11,9 @@ recorded in the sections below. Their clock reads 7 hours ahead of Chicago: 12:4
 is 19:49 in the logs.
 
 Needs a robot build with the head steps, the 2026-12-15 wheel-stop change, keyboard
-driving, and the 2026-12-16 head keys and head Stop (pull, then Android Studio's play
-button), and the backend and frontend with the head map, the area map, and the keyboard
-controls deployed. The wheels' sensor checks are still off (`CHECK_SENSORS` in
+driving, the 2026-12-16 head keys and head Stop, and Buddy's position in each image (pull,
+then Android Studio's play button), and the backend and frontend with the head map, the area
+map, the keyboard controls, and the vision layers deployed. The wheels' sensor checks are still off (`CHECK_SENSORS` in
 `WheelSafety`), so nothing stops a step or a drive at a ledge or an obstacle.
 
 Everything below is done on the admin site's **Robot view** unless it says "on Buddy".
@@ -43,6 +43,10 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [ ] During a chat, say aloud what you are about to do ("covering Buddy's left front sensor
   now"). Buddy's speech recognition writes it into the log with the time, which is how the
   2026-12-14 hand tests could be matched to the sensor readings
+- [ ] Run the vision program on the Mac for the whole session, with
+  `.venv/bin/python src/main.py --record` in `robot-navigation-v1` (its README has the
+  setup). It saves every picture and reading, and a red "Recording" mark shows in the
+  camera's header. Tell whoever is in the room that the camera is being saved
 - [ ] For the wheel tests, put Buddy on the floor in a clear area, never on a table, and
   keep someone beside it. A touch on Buddy's head stops it
 
@@ -164,6 +168,43 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [ ] Video: if the page says "Camera off", or no picture arrives, note the time, what
   Buddy's Video button says, and the red line under "Waiting for the first image". Neither
   happened on 2026-12-14
+
+**Vision layers, position, and the camera's numbers**
+
+- [ ] While driving around, note which colors and names are wrong (say them aloud, for the
+  log). Above all the floor: what is colored as floor and is not, and floor that is missed.
+  None of the models has seen Buddy's real view, low down through a very wide lens
+- [ ] Turn each switch in the camera's header off and on. In the Telemetry tab, "Vision
+  program" should say "off" for that layer, and note the other rows' numbers with all on
+- [ ] Forward by tape measure: put a strip of tape on the floor beside Buddy, and note
+  "Driven" in the Telemetry tab. Press Forward ten times. Measure how far Buddy really went,
+  and note "Driven" again. Straight moves read within about 5% on 2026-12-14
+- [ ] Turns: mark where Buddy faces, and note "Turned left". Press Left twelve times. Note
+  how far Buddy really turned (about 180° is expected), and "Turned left" again. Turns read
+  about 17% short on 2026-12-14, from a few samples
+- [ ] The path on the area map should follow Buddy's moves, with the line behind it. If it
+  curves the other way in a turn, the sign of `displacement[1]` is wrong (`WheelOdometry`)
+- [ ] The room map (scroll down on the Robot view): press Start over, then drive slowly once
+  around the room with Surfaces and Objects on. Take a photo or make a sketch of the real
+  room, and screenshot the map. It will be rough, since the camera's numbers are guesses, but
+  walls should be roughly straight and the path should end where Buddy does
+- [ ] The lens: print `docs/checkerboard.pdf` from `robot-navigation-v1` at 100% ("actual
+  size"), check that its ruler line is 100 mm, and tape the page to something stiff and flat.
+  With Video on and the head straight, hold it in front of Buddy in about 20 spots for a
+  minute in all: near and far, tilted, and into every corner of the picture. Hold it still
+  for two seconds at each spot
+- [ ] The camera's height and tilt: lay the page flat on the floor in front of Buddy, its
+  nearest edge 1 m from the front of the base, for 10 seconds with the head straight, then
+  after two presses of Down. Measure from the floor to the middle of the lens
+- [ ] How much room Buddy's chip has, with Video on and Buddy talking (second terminal):
+
+  ```bash
+  ./adb shell top -b -n 3 > buddy-top.txt
+  ./adb shell dumpsys sensorservice > buddy-sensors.txt
+  ```
+
+  The second lists any motion sensor Android itself can see, which a better position would
+  need (the body gyroscope we get swings the wrong way after turns)
 
 **Backend ASR**
 
@@ -348,9 +389,9 @@ and can flicker between two echoes.
 | Head touch (left, top, right) | touch | head | Yes | Yes: stops and locks the wheels |
 | Body touch (torso, shoulders) | touch | body | Yes | Yes: stops and locks the wheels |
 | Proximity flags of the 6 touch sensors | near or not | same | On a few times, cause unclear | No distance, so not for a map |
-| Body IMU | accelerometer, gyroscope | body | Yes: showed Buddy moved at 12:30 | Could tell tilting or lifting |
+| Body IMU | accelerometer, gyroscope | body | Yes: showed Buddy moved at 12:30. The gyroscope swings the other way after a turn | Could tell tilting or lifting, not heading |
 | Head IMU | accelerometer, gyroscope | head | Yes | Head angle only |
-| Wheel counters (`displacement`) | wheel rotation | wheels | Reported, not checked | Could show whether a step moved |
+| Wheel counters (`displacement`) | wheel rotation | wheels | Yes: straight moves within about 5%, turns about 17% short (few samples) | Yes: Buddy's position, in every image since 2026-12-16 |
 | Wide-angle camera | camera | head | Yes | Yes: driving by video |
 | Zoom camera | camera | head | "Not supported yet" (SDK) | No |
 | Microphones | audio | head | Yes | Yes |
@@ -496,9 +537,11 @@ Details: [audio-video-navigation-plan.md](update-plans/audio-video-navigation-pl
 - [ ] Recording alongside Buddy's STT; separate audio from each microphone
 - [ ] Capture while the app is in the background
 - [ ] Better video: direct Camera2 capture, H.264, or WebRTC
-- [ ] Backend: vision processing, saving media, and saving the latency numbers (they are
-  live only; decided 2026-12-07)
-- [ ] Navigation and mapping research
+- [ ] Backend: saving media, and saving the latency numbers (they are live only; decided
+  2026-12-07)
+- [ ] Navigation and mapping: started 2026-12-16 in `robot-navigation-v1`. It draws what the
+  camera shows on the Robot view. Next is finding Buddy's place again after a restart, then
+  named rooms, then driving to one
 
 ## Maybe (left from the first media design)
 
