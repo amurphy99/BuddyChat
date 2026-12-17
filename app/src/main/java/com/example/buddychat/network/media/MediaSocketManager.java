@@ -39,6 +39,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
+import okio.ByteString;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -52,6 +53,7 @@ import com.example.buddychat.utils.UiUtils;
 import com.example.buddychat.utils.motors.HeadMotors;
 import com.example.buddychat.utils.motors.WheelMotors;
 import com.example.buddychat.utils.sensors.SensorListener;
+import com.example.buddychat.utils.sensors.WheelOdometry;
 import com.example.buddychat.utils.vision.CameraFrames;
 
 
@@ -333,7 +335,12 @@ public final class MediaSocketManager {
 
     // Capture and send one frame (an SDK camera failure only drops this frame)
     private static void sendFrame() {
-        // 1) Grab and encode, noting when (Buddy's wall clock) and for how long
+        // 1) Note where Buddy is and where its head points (both may change during the capture)
+        final WheelOdometry.Pose pose         = WheelOdometry.pose();
+        final float              headPitchDeg = HeadMotors.pitchDeg();
+        final float              headYawDeg   = HeadMotors.yawDeg();
+
+        // 2) Grab and encode, noting when (Buddy's wall clock) and for how long
         final long               capturedMs = System.currentTimeMillis();
         final long               startMs    = SystemClock.elapsedRealtime();
         final CameraFrames.Frame frame;
@@ -341,8 +348,9 @@ public final class MediaSocketManager {
         catch (IllegalStateException e) { dropFrame(String.valueOf(e.getMessage())); return; }
         final long tookMs = SystemClock.elapsedRealtime() - startMs;
 
-        // 2) Send it, and count it for the state report
-        if (!socket.send(MediaFrames.image(sessionId, stats.nextSeq(), capturedMs, stats.commandsHandled(), frame))) { dropFrame("the media socket is closing"); return; }
+        // 3) Send it, and count it for the state report
+        final ByteString image = MediaFrames.image(sessionId, stats.nextSeq(), capturedMs, stats.commandsHandled(), pose, headPitchDeg, headYawDeg, frame);
+        if (!socket.send(image)) { dropFrame("the media socket is closing"); return; }
         stats.sent(frame, tookMs);
     }
 

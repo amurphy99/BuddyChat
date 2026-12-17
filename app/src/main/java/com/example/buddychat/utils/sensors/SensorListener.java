@@ -61,7 +61,7 @@ public final class SensorListener {
     // -----------------------------------------------------------------------
     // Keep every reading for telemetry; pass touch and sound readings on when enabled
     public static final IUsbAidlCbListener usbCallback = new IUsbAidlCbListener.Stub() {
-        @Override public void ReceiveMotorMotionData(MotorMotionData d) throws RemoteException { keep("motor_motion", d); }
+        @Override public void ReceiveMotorMotionData(MotorMotionData d) throws RemoteException { keep("motor_motion", d); WheelOdometry.onMotionReading(d); }
         @Override public void ReceiveMotorHeadData  (MotorHeadData   d) throws RemoteException { keep("motor_head",   d); }
 
         // Body sensors: the distance and ledge readings guard wheel steps, and a touch stops one

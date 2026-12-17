@@ -315,7 +315,7 @@ length of the JSON header, the UTF-8 JSON header, then the JPEG bytes. The backe
 it byte-for-byte to admin viewers without parsing it.
 
 ```json
-{"media_session_id": "<id>", "seq": 57, "captured_ms": 1796655600350, "commands_handled": 212, "encoding": "jpeg", "width": 640, "height": 480, "rotation_deg": null, "mirrored": null}
+{"media_session_id": "<id>", "seq": 57, "captured_ms": 1796655600350, "commands_handled": 212, "encoding": "jpeg", "width": 640, "height": 480, "rotation_deg": null, "mirrored": null, "pose": {"x_m": 1.204, "y_m": -0.031, "heading_deg": 92.5}, "head": {"pitch_deg": -15.0, "yaw_deg": 0.0}}
 ```
 
 The SDK frame (1024×768) is scaled to 640 wide, keeping its shape, at JPEG quality 70.
@@ -323,6 +323,12 @@ The SDK frame (1024×768) is scaled to 640 wide, keeping its shape, at JPEG qual
 Buddy's clock (`System.currentTimeMillis`) just before the camera call.
 `commands_handled` is the state's count (2.3) at that same moment. Commands and captures
 take turns on one thread, so a command is never answered partway through a capture.
+
+`pose` is where Buddy was just before the camera call, added up from its wheels since the app
+started: meters ahead of where it stood then, meters to its left, and degrees turned to the
+left (a full turn counts on past 360). It drifts, and slipping wheels or picking Buddy up
+throw it off. `head` is where the head pointed at the same moment, from the same two values
+as the state's `head`.
 
 ### 2.7 Stopping
 
@@ -345,5 +351,7 @@ heartbeat and from `robot_time_ms`. The admin page is the **Robot view**
   `capture_ms`, `frame_kb`, and `queue_bytes` were added on 2026-12-07. The backend and the
   page treat them as optional, so an older build of this app still streams and takes head
   moves.
+- `pose` and `head` in the image header were added on 2026-12-16. The page treats `pose` as
+  optional: without it, the area map shows no path.
 - Buddy does not implement the backend's earlier ideas `set_head_pose` and `stop_head`, and
   sends no `media_status`, `media_stop`, or `command_result`.

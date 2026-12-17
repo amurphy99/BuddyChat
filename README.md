@@ -110,6 +110,7 @@ Not exact -- some systems offload functionality to other helpers.
 * **`BehaviorTasks`**: Manages physical animations (like "Wake Up" and "Sleep").
 * **`HeadMotors`**: Nods, shakes, and the five head looks the backend can ask for (a 15° step up, down, left, or right, and center); it also turns the head while the admin holds an arrow key on the Robot view, and stops any head move. It owns the motor thread that every motor command goes through.
 * **`WheelMotors`**: Moves Buddy one short, slow step when the backend asks (10 cm forward or backward, or a 15° turn in place), or drives it slowly while the admin holds a key (W, A, S, or D on the Robot view), and stops either from any thread. A drive ends by itself half a second after the last command that asks for it. The wheels stay locked until someone unlocks them on Buddy's screen. **`WheelSafety`** holds the rules that refuse or stop a step or a drive: a ledge sensor's alarm, or a distance sensor that is in error, switched off, or sees something too close.
+* **`WheelOdometry`**: Adds up how far the wheels moved Buddy into its position and heading since the app started. Each camera image on the media socket carries them, with the head's angles, and the Robot view draws the path.
 
 ### 🎛 Optional Buttons (off by default, usable once a chat is running)
 * **Backend ASR** (bottom right) -> **`BackendSTT`**: Stops Buddy's own STT and streams the microphone to the backend on the chat socket instead. Pressing it again switches back. The first press asks for Android's microphone permission.

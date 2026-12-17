@@ -25,6 +25,7 @@ import org.json.JSONObject;
 
 // From this project
 import com.example.buddychat.utils.sensors.SensorListener;
+import com.example.buddychat.utils.sensors.WheelOdometry;
 import com.example.buddychat.utils.vision.CameraFrames;
 
 
@@ -82,6 +83,9 @@ final class MediaFrames {
         long               seq,              // Frame number within that session
         long               capturedMs,       // When the frame was grabbed (System.currentTimeMillis clock)
         long               commandsHandled,  // Backend commands answered before it was grabbed
+        WheelOdometry.Pose pose,             // Where Buddy was just before it was grabbed
+        float              headPitchDeg,     // Where the head pointed then, up or down
+        float              headYawDeg,       // And to which side
         CameraFrames.Frame frame             // The JPEG and the size it was encoded at
     ) {
         // 1) JSON header (orientation is unknown, so it is null)
@@ -94,7 +98,9 @@ final class MediaFrames {
             "width",            frame.width,
             "height",           frame.height,
             "rotation_deg",     null,
-            "mirrored",         null
+            "mirrored",         null,
+            "pose",             object("x_m", pose.xM, "y_m", pose.yM, "heading_deg", Math.toDegrees(pose.headingRad)),
+            "head",             object("pitch_deg", headPitchDeg, "yaw_deg", headYawDeg)
         ).toString().getBytes(StandardCharsets.UTF_8);
 
         // 2) Binary layout (ByteBuffer writes the length big-endian)
