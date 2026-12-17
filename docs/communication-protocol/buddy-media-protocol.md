@@ -144,6 +144,8 @@ backend resets the 3-second heartbeat timer.
 |---|---|---|
 | `get_media_state` | `null` | `ok: true` |
 | `move_head` | `{"direction": "up" \| "down" \| "left" \| "right" \| "center"}` | `ok: true` when the move started; `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, `"Head is already as far <direction> as it goes"`, or `"Unknown direction: <x>"` |
+| `drive_head` | `{"pitch": 1 \| 0 \| -1, "yaw": 1 \| 0 \| -1}` | `ok: true` when the head turns that way, or when both are 0 (the drive ended); `ok: false` with `"Head is busy"`, `"Head motors are stopped (the app screen closed)"`, `"Stopped: <reason>"`, `"Video is off"`, or `"Unknown head drive: pitch <x>, yaw <y>"` |
+| `stop_head` | `null` | `ok: true` (any head move is stopped as the frame arrives, before this ack) |
 | `move_wheels` | `{"direction": "forward" \| "backward" \| "turn_left" \| "turn_right"}` | `ok: true` when the step started; `ok: false` with one of the refusals in 2.4, or `"Unknown direction: <x>"` |
 | `drive_wheels` | `{"forward": 1 \| 0 \| -1, "left": 1 \| 0 \| -1}` | `ok: true` when Buddy drives that way, or when both are 0 (the drive ended); `ok: false` with one of the refusals in 2.4, `"Video is off"`, or `"Unknown drive: forward <x>, left <y>"` |
 | `stop_wheels` | `null` | `ok: true` (the wheels are stopped as the frame arrives, before this ack) |
@@ -185,7 +187,7 @@ backend resets the 3-second heartbeat timer.
   network is the limit.
 - `width` and `height` are `null` until the first frame.
 - `last_error` is the most recent reason a frame was dropped (for example `CAMERA NOT STARTED`).
-- `head.busy` is true while a look move is running. `pitch_deg` and `yaw_deg` are read from
+- `head.busy` is true while a look move or a head drive is running. `pitch_deg` and `yaw_deg` are read from
   the SDK at the time of the ack.
 - `wheels` is described in 2.4.
 
@@ -196,6 +198,24 @@ yaw to 0. A step is refused when it would pass the guide's limits: pitch −35°
 (up is positive), yaw −90° to +90° (right is positive; unchecked on the robot). So the
 head reaches 3 steps up, 2 down, and 6 each way. A move already in progress when Video
 stops is allowed to finish.
+
+**Head drives.** `drive_head` keeps the head turning while the admin page holds an arrow
+key: `pitch` is 1 for up and -1 for down, `yaw` is 1 for right and -1 for left, and both
+together turn it diagonally. Each motor heads for its limit above at 30°/s, with a positive
+speed and the limit as the target, and stops where it is when its key comes up.
+
+- The page sends one when the held keys change and repeats it every 200 ms while any are
+  held. The head stops by itself about half a second after the last one, so also when Video
+  turns off.
+- Both 0 means the keys are up: the head stops, and the next drive may start at once.
+- A drive is refused while another head move runs, and after the app screen closed. For a
+  second after a drive was cut short, another `drive_head` is answered with
+  `"Stopped: <reason>"`, so the page learns why.
+
+**Head stop.** `stop_head` stops whatever head move is running (a look, a drive, or a nod)
+where the head is, and disables both motors (`buddyStopYesMove`, `buddyStopNoMove`).
+`drive_head` and `stop_head` act as their frames arrive, in the order they were sent.
+Neither the head stop nor both motors moving at once has run on the robot.
 
 ### 2.4 Wheel steps and drives
 
@@ -215,10 +235,10 @@ the SDK is always positive: `backward` sends a negative distance, and a turn sen
 angle for left (counter-clockwise seen from above) and a negative one for right. Buddy does
 every safety check itself; the backend only relays the command.
 
-**Drives.** `drive_wheels` keeps Buddy moving while the admin page holds an arrow key.
-`forward` is 1 for forward and -1 for backward, `left` is 1 for left and -1 for right, and
-both together drive a curve. The speeds are the steps' own, 0.10 m/s and 30°/s, sent with
-`setBuddySpeed`. Which sign of its turning speed is left is unverified.
+**Drives.** `drive_wheels` keeps Buddy moving while the admin page holds a key (W, A, S, or
+D). `forward` is 1 for forward and -1 for backward, `left` is 1 for left and -1 for right,
+and both together drive a curve. The speeds are the steps' own, 0.10 m/s and 30°/s, sent
+with `setBuddySpeed`. Which sign of its turning speed is left is unverified.
 
 - The page sends one when the held keys change and repeats it every 200 ms while any are
   held. Buddy stops by itself about half a second after the last one.

@@ -10,11 +10,11 @@ The 2026-12-14 session's three logs (`buddy-logs/2026-12-14/`) are read, and wha
 recorded in the sections below. Their clock reads 7 hours ahead of Chicago: 12:49 in Chicago
 is 19:49 in the logs.
 
-Needs a robot build with the head steps, the 2026-12-15 wheel-stop change, and the
-arrow-key driving (pull, then Android Studio's play button), and the backend and frontend
-with the head map, the area map, and the arrow-key driving deployed. The wheels' sensor
-checks are still off (`CHECK_SENSORS` in `WheelSafety`), so nothing stops a step or a
-drive at a ledge or an obstacle.
+Needs a robot build with the head steps, the 2026-12-15 wheel-stop change, keyboard
+driving, and the 2026-12-16 head keys and head Stop (pull, then Android Studio's play
+button), and the backend and frontend with the head map, the area map, and the keyboard
+controls deployed. The wheels' sensor checks are still off (`CHECK_SENSORS` in
+`WheelSafety`), so nothing stops a step or a drive at a ledge or an obstacle.
 
 Everything below is done on the admin site's **Robot view** unless it says "on Buddy".
 
@@ -46,10 +46,11 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [ ] For the wheel tests, put Buddy on the floor in a clear area, never on a table, and
   keep someone beside it. A touch on Buddy's head stops it
 
-**Head (the new 15° steps)**
+**Head (the 15° steps, the held arrow keys, and Stop)**
 
-- [ ] Press Center first. Buddy's wake-up animation at the start of each chat leaves the head
-  about 10° up (2026-12-14); afterwards the map should say "Centered"
+- [ ] Press Center first (it is under the head map now; the middle of the Head pad is
+  Stop). Buddy's wake-up animation at the start of each chat leaves the head about 10° up
+  (2026-12-14); afterwards the map should say "Centered"
 - [ ] Press Up four times. Each of the first three should tilt the head up one step, and the
   fourth should be refused with "Head is already as far up as it goes" under the Head pad;
   the map should say "3 up" and 45°. The limits are the guide's and unchecked, so stop if
@@ -61,6 +62,18 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   Buddy's left, the buttons and the map are mirrored. Left was never pressed on 2026-12-14
 - [ ] Press Right until it is refused (6 steps, 90°), then Left the same way, watching for
   strain as above
+- [ ] The arrow keys: click the Robot view once, then hold ↑ for about a second. The head
+  should tilt up smoothly and stop when the key comes up, and the line under the Head pad
+  should say "Look · up" while it is held. Then ↓, ←, and →. Held to the end of the range,
+  the head should stop there (the guide's limits, unchecked: let go if it strains)
+- [ ] Hold ↑ and ← together: the head should move up and to the left at once. Both motors
+  have never moved together; if only one moves, or the line says Buddy refused, note what
+  it says
+- [ ] Stop: press Right (a step takes 1.5 s) and click the red Stop in the middle of the
+  Head pad straight away. The head should stop partway, and the line should say "Stop ·
+  stopped". Do the same with Center. The head stop has never run on the robot; note
+  whether Buddy's screen or the line shows an error
+- [ ] C should straighten the head, as the Center button does
 - [ ] The head map shows both beside the camera and left of the Head pad: note which is
   easier to follow
 
@@ -114,27 +127,27 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
   step cut short should name our reason, such as "Body sensors stopped reporting", not "The
   wheel move failed (Cancelled)" as on 2026-12-14
 
-**Driving with the arrow keys (after the wheel stops above work)**
+**Driving with W, A, S, and D (after the wheel stops above work)**
 
 - [ ] Nothing but the driver and the person beside Buddy stops a drive at an obstacle. Use
   the open part of the room, away from any ledge or stairs, with someone ready to touch
   Buddy. Click the Robot view once first, so the page has the keys
-- [ ] Tap **Left** for under half a second. Buddy should turn to its own left. If it turns
-  right, the sign is wrong: make `DRIVE_LEFT_RAD_PER_SEC` negative in `WheelMotors`
-- [ ] Tap **Up**, then **Down**: forward, then backward. Then hold Up for about 3 seconds:
+- [ ] Tap **A** (left) for under half a second. Buddy should turn to its own left. If it
+  turns right, the sign is wrong: make `DRIVE_LEFT_RAD_PER_SEC` negative in `WheelMotors`
+- [ ] Tap **W**, then **S**: forward, then backward. Then hold W for about 3 seconds:
   Buddy should keep rolling slowly and smoothly, and stop when the key comes up. Note how
   far it rolls after that
-- [ ] Let go of Up and press it again at once: Buddy should set off again without a pause
-- [ ] Hold Up, add Left, then let go of Up: a curve, then a turn in place, with no stop
-  between
+- [ ] Let go of W and press it again at once: Buddy should set off again without a pause
+- [ ] Hold W, add A, then let go of W: a curve, then a turn in place, with no stop
+  between. Then drive with W and look around with the arrow keys at the same time
 - [ ] The automatic stop: on the driver's Mac, run `sleep 10; networksetup
-  -setairportpower en0 off` in a terminal, click back on the page, and hold Up until the
+  -setairportpower en0 off` in a terminal, click back on the page, and hold W until the
   Wi-Fi goes off. Zoom drops too, so agree on it first, and have the person at the robot
   watch. Buddy should stop by itself within about a second, with the key still down, and
   the log should say "The drive command stopped arriving". Turn the Wi-Fi back on
   afterwards. That line during ordinary driving means the connection stalls for longer
   than the half second allowed
-- [ ] Hold Up, and have someone touch Buddy's head: it should stop, and the wheels should
+- [ ] Hold W, and have someone touch Buddy's head: it should stop, and the wheels should
   lock. Then again with the page's Stop button, keeping the key down: Buddy should stay
   stopped
 - [ ] Buddy's screen should not say "Buddy did not confirm the wheel stop" when a key is
@@ -296,7 +309,14 @@ Everything below is done on the admin site's **Robot view** unless it says "on B
 - [ ] Whether both head motors can move at once. The app runs one head move at a time, so
   Up then Left works only one after the other. Buddy's own animations set both axes in one
   instruction (9 of the 137 in the saved logs, such as yes 10°, no 30°), so the hardware
-  likely can; `buddySayYes` and `buddySayNo` together are untried
+  likely can; `buddySayYes` and `buddySayNo` together are untried. Holding two arrow keys
+  tries it (2026-12-16; the check is in Next test session)
+- [ ] Turning the head while an arrow key is held (`drive_head`, `HeadMotors.drive`, and
+  the page's `useHeldKeys`), and a Stop for every head move (`stop_head`,
+  `HeadMotors.stop`); written 2026-12-16, not yet run on the robot. Both motors turn at
+  30°/s toward the guide's limits, and the head stops by itself half a second after the
+  last command. The Head pad's middle is Stop, and Center moved under the head map. The
+  checks are in Next test session
 - [ ] Head map on the Robot view: a box of the head's range to scale, one dot per step, and
   where the head points ("1 right · 2 up"). Shown both beside the camera and left of the
   Head pad until one is chosen (written 2026-12-14, not deployed)
@@ -430,12 +450,14 @@ and can flicker between two echoes.
   distance sensor refuses a turn
 - [ ] No sensor looks sideways, so a turn cannot see something right beside Buddy. Keep
   both sides clear when turning
-- [ ] Driving while an arrow key is held (`drive_wheels`, `WheelMotors.drive`, and the
-  page's `useArrowKeyDrive`; written 2026-12-16, not yet run on the robot). It uses the
-  steps' speeds, 0.10 m/s and 30°/s, and stops by itself half a second after the last
-  command. Two keys together drive a curve. Buddy's own routines use the same SDK command,
-  and the logs show it holding a speed until a zero is sent. The checks are in Next test
-  session
+- [ ] Driving while W, A, S, or D is held on the Robot view (`drive_wheels`,
+  `WheelMotors.drive`, and the page's `useHeldKeys`; written 2026-12-16, not yet run on
+  the robot). It uses the steps' speeds, 0.10 m/s and 30°/s, and stops by itself half a
+  second after the last command. Two keys together drive a curve. Buddy's own routines use
+  the same SDK command, and the logs show it holding a speed until a zero is sent. The
+  keys follow the "game style" layout chosen on 2026-12-16: W, A, S, and D drive the body,
+  the arrow keys turn the head while held, and C straightens it. The checks are in Next
+  test session
 - [ ] The only sensor override is the all-or-nothing `CHECK_SENSORS` switch above
 
 ## Chat

@@ -6,10 +6,10 @@ The backend's move_wheels command asks for one step
 (`docs/communication-protocol/buddy-media-protocol.md`): STEP_DISTANCE_M forward
 or backward at STEP_SPEED_MPS, or TURN_ANGLE_DEG to the left or right at
 TURN_SPEED_DEG_PER_SEC, with the SDK's lowest acceleration, after which the
-wheels are disabled again. Its drive_wheels command, repeated while an arrow key
-is held, drives Buddy at the same speeds until it says the key is up. A drive
-ends by itself DRIVE_TIMEOUT_MS after the last command, so a lost connection
-cannot leave Buddy driving.
+wheels are disabled again. Its drive_wheels command, repeated while a key is
+held on the admin page, drives Buddy at the same speeds until it says the key is
+up. A drive ends by itself DRIVE_TIMEOUT_MS after the last command, so a lost
+connection cannot leave Buddy driving.
 
 The wheels move only while they are unlocked, which the person beside Buddy does
 on its screen. WheelSafety checks the body sensors before a move and on every
@@ -69,7 +69,7 @@ public final class WheelMotors {
     private static final float TURN_ANGLE_DEG         = 15f;  // Angle one command turns Buddy
 
     // Driving while a key is held (BuddySDK guide 2.4, p. 37: setBuddySpeed takes up to 0.56 m/s and 1.4 rad/s)
-    // NOTE: unverified; if the Left arrow turns Buddy right, make DRIVE_LEFT_RAD_PER_SEC negative
+    // NOTE: unverified; if the page's A key (left) turns Buddy right, make DRIVE_LEFT_RAD_PER_SEC negative
     private static final float DRIVE_FORWARD_MPS      = STEP_SPEED_MPS;                                  // Linear speed of a drive
     private static final float DRIVE_LEFT_RAD_PER_SEC = (float) Math.toRadians(TURN_SPEED_DEG_PER_SEC);  // Angular speed of a drive to the left
 

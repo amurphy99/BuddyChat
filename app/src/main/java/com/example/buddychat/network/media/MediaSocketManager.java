@@ -10,15 +10,16 @@ every image and telemetry message carries. Each tick then sends one JPEG, and
 the latest sensor readings go out five times a second. The backend sends
 get_media_state every second and each one is answered with the current state;
 after 3 seconds without any backend command the stream stops itself. The backend
-can also turn the head, change the frame rate, ask for one wheel step, and drive
-the wheels while a key is held. Camera, head, and wheel failures are logged, and
-the stream keeps going.
+can also turn the head a step or while a key is held, stop it, change the frame
+rate, ask for one wheel step, and drive the wheels while a key is held. Camera,
+head, and wheel failures are logged, and the stream keeps going.
 
 Every field lives on one worker thread: button presses, socket callbacks, and
-the stream loop are all posted to it. The exceptions are stop_wheels and
-drive_wheels, which act on the socket's own thread before their turn on the
-worker. That keeps them in the order they were sent, so a drive that arrived
-before a stop cannot start after it.
+the stream loop are all posted to it. The exceptions are the two stops and the
+two drives (stop_wheels, stop_head, drive_wheels, drive_head), which act on the
+socket's own thread before their turn on the worker. That keeps them in the
+order they were sent, so a drive that arrived before a stop cannot start after
+it.
 
 */
 package com.example.buddychat.network.media;
@@ -160,14 +161,14 @@ public final class MediaSocketManager {
         socket.send(MediaFrames.command(ID_PREFIX + (++commandCount), "media_start", MediaFrames.object("protocol_version", 1)));
     }
 
-    // Handle one text frame (a malformed or unknown frame is logged and dropped); driveRefusal is what driveNow said of a drive_wheels
-    private static void onText(String text, @Nullable String driveRefusal) {
+    // Handle one text frame (a malformed or unknown frame is logged and dropped); socketRefusal is what driveNow said of a drive
+    private static void onText(String text, @Nullable String socketRefusal) {
         try {
             final JSONObject obj  = new JSONObject(text);
             final String     type = obj.getString("type");
             switch (type) {
-                case "command_ack" : onMediaStartAck(obj.getJSONObject("data")              ); break;
-                case "command"     : onCommand      (obj.getJSONObject("data"), driveRefusal); break;
+                case "command_ack" : onMediaStartAck(obj.getJSONObject("data")               ); break;
+                case "command"     : onCommand      (obj.getJSONObject("data"), socketRefusal); break;
                 default            : Log.d(TAG, String.format("%s Ignoring media message type: %s", TAG, type));
             }
         }
@@ -193,17 +194,19 @@ public final class MediaSocketManager {
     // Backend Commands
     // --------------------------------------------------------------------------------
     // Answer one backend command; every command also counts as the heartbeat
-    private static void onCommand(JSONObject data, @Nullable String driveRefusal) throws JSONException {
+    private static void onCommand(JSONObject data, @Nullable String socketRefusal) throws JSONException {
         final String id   = data.getString("id"  );
         final String name = data.getString("name");
         lastCommandMs = SystemClock.elapsedRealtime();
 
-        // get_media_state is the heartbeat; stop_wheels and drive_wheels already ran in Listener.onMessage
+        // get_media_state is the heartbeat; the stops and drives already ran in Listener.onMessage
         final String error;
         switch (name) {
             case "get_media_state"  : error = null;                                       break;
             case "stop_wheels"      : error = null;                                       break;
-            case "drive_wheels"     : error = driveRefusal;                               break;
+            case "stop_head"        : error = null;                                       break;
+            case "drive_wheels"     : error = socketRefusal;                              break;
+            case "drive_head"       : error = socketRefusal;                              break;
             case "move_head"        : error = moveHead      (data.getJSONObject("data")); break;
             case "move_wheels"      : error = moveWheels    (data.getJSONObject("data")); break;
             case "set_video_config" : error = setVideoConfig(data.getJSONObject("data")); break;
@@ -212,7 +215,7 @@ public final class MediaSocketManager {
 
         // Note each accepted command but the two that repeat (WheelMotors logs a drive itself), then answer with the state it left
         // (the count goes up first, so only images grabbed from here on carry this command's number)
-        final boolean repeats = name.equals("get_media_state") || name.equals("drive_wheels");
+        final boolean repeats = name.equals("get_media_state") || name.equals("drive_wheels") || name.equals("drive_head");
         if ((error == null) && !repeats) Log.i(TAG, String.format("%s Command accepted: %s %s", TAG, name, data.opt("data")));
         stats.commandHandled();
         socket.send(MediaFrames.ack(id, name, error, stateReport()));
@@ -239,12 +242,15 @@ public final class MediaSocketManager {
         return WheelMotors.step(step);
     }
 
-    // Act on one drive_wheels frame (on the socket's thread); null when Buddy drives as asked, otherwise why it does not
-    @Nullable private static String driveNow(String text) {
+    // Reads one drive body and acts on it; null when Buddy moves as asked, otherwise why it does not
+    private interface DriveBody { @Nullable String act(JSONObject body) throws JSONException; }
+
+    // Act on one drive_wheels or drive_head frame (on the socket's thread); null when Buddy moves as asked, otherwise why it does not
+    @Nullable private static String driveNow(String name, String text, DriveBody drive) {
         // A socket that is closing can still deliver frames, and nobody can watch Buddy with Video off
         if (state != State.ON) return refuse("Video is off");
-        try                     { return driveWheels(new JSONObject(text).getJSONObject("data").getJSONObject("data")); }
-        catch (JSONException e) { return refuse("Malformed drive_wheels: " + e.getMessage());                           }
+        try                     { return drive.act(new JSONObject(text).getJSONObject("data").getJSONObject("data")); }
+        catch (JSONException e) { return refuse("Malformed " + name + ": " + e.getMessage());                       }
     }
 
     // Start, keep up, or end a drive from a drive_wheels body; null when Buddy drives as asked, otherwise why it does not
@@ -253,6 +259,14 @@ public final class MediaSocketManager {
         final int left    = body.getInt("left"   );
         if ((Math.abs(forward) > 1) || (Math.abs(left) > 1)) return refuse("Unknown drive: forward " + forward + ", left " + left);
         return WheelMotors.drive(forward, left);
+    }
+
+    // Start, keep up, or end a head drive from a drive_head body; null when the head turns as asked, otherwise why it does not
+    @Nullable private static String driveHead(JSONObject body) throws JSONException {
+        final int pitch = body.getInt("pitch");
+        final int yaw   = body.getInt("yaw"  );
+        if ((Math.abs(pitch) > 1) || (Math.abs(yaw) > 1)) return refuse("Unknown head drive: pitch " + pitch + ", yaw " + yaw);
+        return HeadMotors.drive(pitch, yaw);
     }
 
     // Change the frame rate from a set_video_config body; null when it changed, otherwise why it did not
@@ -367,11 +381,15 @@ public final class MediaSocketManager {
     private static final class Listener extends WebSocketListener {
         @Override public void onOpen(@NonNull WebSocket ws, @NonNull Response response) { worker.post(() -> { if (ws == socket) sendMediaStart(); }); }
 
-        // Stop or drive the wheels at once (the worker may be inside a camera capture), then queue the frame as usual
+        // Stop or drive the wheels or the head at once (the worker may be inside a camera capture), then queue the frame as usual
         @Override public void onMessage(@NonNull WebSocket ws, @NonNull String text) {
             if (text.contains("\"stop_wheels\"")) WheelMotors.stop("the Robot view's Stop button");
-            final String driveRefusal = text.contains("\"drive_wheels\"") ? driveNow(text) : null;
-            worker.post(() -> { if (ws == socket) onText(text, driveRefusal); });
+            if (text.contains("\"stop_head\""  )) HeadMotors .stop("the Robot view's Stop button");
+            final String socketRefusal;
+            if      (text.contains("\"drive_wheels\"")) socketRefusal = driveNow("drive_wheels", text, MediaSocketManager::driveWheels);
+            else if (text.contains("\"drive_head\""  )) socketRefusal = driveNow("drive_head",   text, MediaSocketManager::driveHead  );
+            else                                        socketRefusal = null;
+            worker.post(() -> { if (ws == socket) onText(text, socketRefusal); });
         }
 
         // The backend closes the media socket when the chat ends or is replaced (code 4004)
